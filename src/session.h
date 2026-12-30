@@ -911,7 +911,7 @@ static void step(unsigned ms) {
     const unsigned t=GetTickCount();
     if(clock_.phone.b[0] && t-clock_.last>=1000) askTime();
     if(events.line!=None && status->now && screen[0].wanted && !screen[1].count && mapTries<4 && (!mapTries || t-mapAsked>5000)) askMap();
-    else if(events.line!=None && status->now && mapTries && shows()!=mapShows && t-mapAsked>1000) { ihu_log(L"[events] the driver display shall show view %u",shows()); mapTries=0; askMap(); }
+    else if(events.line!=None && status->now && shows()!=mapShows && (!mapAsked || t-mapAsked>1000)) { ihu_log(L"[events] the driver display shall show view %u",shows()); mapTries=0; askMap(); }      // also when the phone began the map by itself, from initialURL
     if(events.line!=None && status->now) {
         if(resize.pending || shared::area->confirmed==shared::Unknown) fingersDone=shared::area->fingers;
         else fingers();
