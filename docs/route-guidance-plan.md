@@ -117,3 +117,31 @@ stick). Large; only if B fails. Never put Volvo's files in the repository.
 - Adapter report: does the adapter offer `altScreen`, open stream 111, refuse `showUI`? (1.1.1-upa logs all of it.)
 - Car model and year for the pull request (klusekP/SensusCarPlay-Source#45).
 - A unique package number before others install the app: E9, DB, E7, EB (klusekP), DA, 81 are taken; Volvo's own unknown.
+
+## Wireless without a CarPlay adapter: an own USB Wi-Fi stick (the BMW CIC way)
+
+wdijahah/bmw-cic-mmi does wireless CarPlay on the BMW CIC with a plain **USB Wi-Fi + Bluetooth stick**, not a CarPlay
+adapter: TP-Link Archer T2UB Nano, chip Realtek **RTL8821CU** (other chips not supported). The head unit itself is the
+wireless CarPlay receiver; the stick only gives it a radio. That project wrote all of it itself:
+
+- a driver for the chip (`cpl/src/wireless/rtl8821c.c`, ~70 kB) with Realtek's firmware, and raw USB access on QNX
+  (`cpl/src/cic/usb_rtl8821cu_qnx.c`, ~56 kB)
+- a WPA2 access point (`cpl/src/wireless/ap_wpa2.c`), so the iPhone joins the head unit's own network
+- a Bluetooth stack (`cpl/src/bt/`: HCI over USB, L2CAP, RFCOMM, SDP)
+- an AAC decoder (`cpl/src/cic/aac_dec.c`, AAC-ELD): over Wi-Fi the iPhone does not send plain PCM
+
+For the Volvo that would remove both problems of the app's own wireless way: the car's hotspot sits in a separate module
+with odd routing (klusekP, SensusCarPlay-Source issue #14), and there is no sound because only PCM is offered.
+The car's own Bluetooth already works (`src/bluetooth.h`), so only the stick's Wi-Fi would be needed.
+
+What it would take on IHU 3.2 (Windows CE 7, ARM): raw USB access to an unknown device from our program (a USB client
+driver, which normally means registry entries: check whether that can be done in RAM only, as everything else of the app
+is), the chip driver and a WPA2 access point ported to it, an AAC(-ELD) decoder offered in `session.h`'s audio formats,
+and the receiver listening on the stick's network. Weeks of work, not days, with an unknown at the first step (USB).
+
+**Licence:** bmw-cic-mmi has no licence file (only a NOTICE and Realtek's firmware licence), so its code cannot be copied
+into this GPL project without the author's permission. It can be read to learn how; ask the author before reusing code.
+Realtek's firmware has its own redistribution licence (`LICENCE.rtlwifi-firmware.txt` there).
+
+The user's current adapter is a wireless CarPlay dongle ("916f"): it does its own CarPlay session with the iPhone and,
+in the user's car, does not pass the driver display on. A plain Wi-Fi stick as above is a different kind of device.
