@@ -1,0 +1,19 @@
+# built things, and the package repository (klusekP/SensusCarPlay) in out/repo
+out/
+__pycache__/
+*.pyc
+.DS_Store
+.venv*/
+# only for publishing the package
+publish.sh
+old-0.1.0/
+# never in here: what comes out of a car
+logi*/
+logs/
+*.log
+odbiornik.txt
+*.h264
+*.bin
+*.dll
+*.exe
+*.vbf
