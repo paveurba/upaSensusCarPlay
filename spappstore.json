@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "name": "upaSensusCarPlay",
+  "apps": [
+    {
+      "id": "0x000000E9",
+      "name": "SensusCarPlay",
+      "version": "1.1.0-upa",
+      "versionCode": 70,
+      "summary": "CarPlay on the whole centre screen, the map or turn card on the driver display. Based on SensusCarPlay and LIVI.",
+      "author": "paveurba",
+      "url": "packages/0x000000E9-1.1.0-upa.zip",
+      "size": 351195,
+      "sha256": "a57134f62e59b59ea8bce8c87053c19818ceef0654ddb6442a3237eee4ea11aa",
+      "ihu": [
+        "3.2"
+      ]
+    }
+  ]
+}

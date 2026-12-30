@@ -1,8 +1,15 @@
-# SensusCarPlay
+# upaSensusCarPlay
 
-An independent CarPlay receiver for Volvo Sensus IHU 3.2: CarPlay on the centre screen and a separate map on the driver display. Package 0x000000E9. This is an unofficial project, not affiliated with Volvo or Apple, and you use it at your own risk. **Working in the car: the picture on the centre screen and touch, the map with route information on the driver display without flicker, music, Siri and phone calls.** In Homebrew, add `klusekP/SensusCarPlay`.
+A fork of [SensusCarPlay](https://github.com/klusekP/SensusCarPlay-Source) by klusekP: an independent CarPlay receiver for Volvo Sensus IHU 3.2, with CarPlay on the centre screen and the iPhone's map or turn card on the driver display. Package 0x000000E9, the same as SensusCarPlay, so it replaces that app when installed. This is an unofficial project, not affiliated with Volvo or Apple, and you use it at your own risk. In Homebrew, add `paveurba/upaSensusCarPlay`.
 
-Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
+Based on SensusCarPlay by klusekP and LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
+
+## 1.1.0-upa • Choose what the driver display shows
+
+- **New setting: Settings > General > Driver display.** **Map + turns** is the map with the iPhone's turn card on it, as before. **Turn card** shows only the next turn, large, and needs very little data. **Map only** leaves the turn card out.
+- The choice is kept for the next drive and survives **Clear data**. It also works while the iPhone is connected: the driver display changes within a second or two.
+- The car's own CarPlay never offers the iPhone the driver display. This receiver does, over the cable as well. Through a wireless CarPlay adapter it has not been tried: some adapters do not pass the driver display on.
+- **Turn card** and **Map only** are new and not yet tried in a car. If the driver display stays empty with one of them, choose **Map + turns** again and save the report (**Settings > Test > Save to USB**).
 
 ## If the iPhone does not connect
 
