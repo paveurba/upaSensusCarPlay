@@ -269,6 +269,12 @@ try:
     owner = [x['params']['resources'][0] if x['type'] == 'changeModes' else x['params']['hidReport'] if 'params' in x and 'hidReport' in x['params'] else x.get('hidReport') for x in owner if x['type'] != 'forceKeyFrame']
     assert [(x['resourceID'], x['transferType']) for x in owner if isinstance(x, dict)] == [(2, 3), (2, 4), (2, 3), (2, 1), (2, 2)], owner
     assert owner[0]['unborrowConstraint'] == 500 and owner[3]['takeConstraint'] == 500 and owner[3]['borrowConstraint'] == 100 and owner[5:] == [b'\1', b'\0'], owner
+    # The setting changes while the phone is there: the driver display is asked for the turn card alone, at once
+    open(work+'/data/dim', 'w').close(); later = []
+    while not any(x['type'] == 'showUI' for x in later) and len(later) < 30: later.append(plistlib.loads(e.message()[2]))
+    shown = [x['params'] for x in later if x['type'] == 'showUI']
+    assert shown == [{'uuid': d[111]['uuid'], 'url': 'maps:/car/instrumentcluster/instructioncard'}], later
+    assert plistlib.loads(e.message()[2]) == {'type': 'forceKeyFrame', 'params': {'uuid': d[111]['uuid']}}
     l.ask('POST', '/command', {'type': 'modesChanged', 'params': {'resources': [{'resourceID': 1, 'entity': 1}, {'resourceID': 2, 'entity': 2, 'permanentEntity': 1}]}})
     l.ask('POST', '/command', {'type': 'duckAudio', 'params': {'durationMs': 250, 'volume': -14.5}}); l.ask('POST', '/command', {'type': 'unduckAudio', 'params': {'durationMs': 250}}); l.ask('POST', '/command', {'type': 'duckAudio', 'params': {'durationMs': -3, 'volume': -900}}); l.ask('POST', '/command', {'type': 'duckAudio'})
     l.ask('POST', '/command', {'type': 'modesChanged', 'params': {'long': 'y'*40000}}); l.ask('TEARDOWN', '/1', {'streams': [{'type': 100}]}); assert l.ask('POST', '/feedback') == b''
@@ -276,8 +282,10 @@ try:
     # Somebody without the key gets nothing and stops nobody.
     b = Line(port); b.ask('GET', '/info'); b.s.close()
 finally:
+    if os.path.exists(work+'/data/dim'): os.remove(work+'/data/dim')      # the scenarios after this one start from a copy of this folder
     time.sleep(.2); open(work+'/data/stop', 'w').close(); out = prog.communicate(timeout=20)[0]; print(out)
 assert prog.returncode == 0
+assert 'the driver display shall show view 1' in out and 'asked for the driver display, view 1: 1 1' in out
 for x in ('by -14 dB (1: not said) within 250 ms', 'by -144 dB (1: not said) within 0 ms', 'by 1 dB (1: not said) within 0 ms'): assert x in out, x
 if tile:
     assert out.count("dock asks for full") == out.count("dock asks for Home") == 1

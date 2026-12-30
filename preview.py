@@ -85,6 +85,14 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 calls.clear(); press('resizeSwitch')
                 if name == 'start' and enabled: view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-live.png'))      # docs/live-tile-setting.png
                 assert calls == ([] if state.get('running') == 1 else [12 if enabled else 11]), (name, calls)
+            for shows in (0, 1, 2):      # what the driver display shows: also while a phone is there
+                root.setProperty('dimShows', shows); QTest.qWait(20)
+                if name == 'start': view.grabWindow().save(str(base/f'out/settings-dim{shows}.png'))
+                for i in range(3):
+                    calls.clear(); press(f'dim{i}'); assert calls == [13+i], (name, i, calls)
+                explain, choice = find(root, 'explain'), find(root, 'dimChoice')
+                assert explain.y()+explain.property('paintedHeight') <= choice.y()-8, (name, explain.property('text'))
+            root.setProperty('dimShows', 0)
             press('tab1'); assert root.property('page') == 2; press('tab0'); assert root.property('page') == 1; press('tab1'); QTest.qWait(20)
             view.grabWindow().save(str(base/f'out/{name}-test.png')); calls.clear()
             press('button0'); press('button1')

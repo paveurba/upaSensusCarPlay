@@ -48,6 +48,7 @@ struct Area {
     unsigned place,confirmed,expand;                     // expand: the phone asks the app for the whole screen
     unsigned micMode;                                     // the microphone is set up for a call (voice.h); to be undone
     unsigned micRate,micIn,micOut; short mic[MicSize];   // micRate: 0, the phone does not listen
+    unsigned dimShows;                                   // the driver display: 0 the map with the turn card, 1 only the turn card, 2 only the map (session.h)
 };
 static Area *area;
 #ifndef TEST
@@ -57,7 +58,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea29");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea30");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;

@@ -10,6 +10,7 @@ Item {
     property int banner: 0
     property int full: 0
     property int resizeEnabled: 0
+    property int dimShows: 0                             // the driver display: 0 map with turn card, 1 turn card, 2 map
     property int tileVideo: 0
     property int touchWide: 748                          // what the right edge of the picture is for the phone
     property int videoWidth: 0
@@ -295,6 +296,25 @@ Item {
                           autoFailed ? "The setting could not be changed. Close the app, open it and try again." :
                           autoStart ? "On (experimental). SensusCarPlay gets ready about a minute after the car is started. After the next start, open the app once: only then does it stay on. If the app does not open, restart the car once more, or plug in a USB stick with a file named SensusCarPlay-off." :
                                       "Off. Experimental: turn it on to have CarPlay open by itself when you plug in the iPhone."
+            }
+            Rectangle {
+                objectName: "dimChoice"
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 224
+                width: parent.width; height: 116; radius: 22; color: surface
+                Text { x: 26; y: 12; font.pixelSize: 24; color: "white"; text: "Driver display" }
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        objectName: "dim"+index
+                        width: (parent.width-36)/3; height: 50; radius: 16; x: 12+index*(width+6); y: 54
+                        color: dimShows===index ? "#444449" : dimTap.pressed ? "#303034" : "transparent"
+                        Text {
+                            anchors.centerIn: parent; font.pixelSize: 21; font.bold: dimShows===index; color: "white"
+                            text: index===1 ? "Turn card" : index===2 ? "Map only" : "Map + turns"
+                        }
+                        MouseArea { id: dimTap; anchors.fill: parent; onClicked: root.probe(13+index) }
+                    }
+                }
             }
             Rectangle {
                 objectName: "resizeSwitch"

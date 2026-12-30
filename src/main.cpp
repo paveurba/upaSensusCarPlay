@@ -275,6 +275,16 @@ public:
       set("resizeEnabled",boot::there(file));
       return;
     }
+    if(what>=13 && what<=15) {
+      // What the driver display shows (session.h), also while a phone is with us; kept for the next start
+      const unsigned v=(unsigned)what-13;
+      const wchar_t *file=boot::in(g_base,L"dim-shows");
+      if(v) boot::put(file,v); else DeleteFileW(file);
+      if(shared::area) __atomic_store_n(&shared::area->dimShows,v,__ATOMIC_RELEASE);
+      ihu_log(L"[host] the driver display shows view %u",v);
+      set("dimShows",(int)v);
+      return;
+    }
     if(what==9 || what==10) {
       // The way music is played (voice.h), kept for the next start
       const wchar_t *file=boot::in(g_base,L"music-old");
@@ -331,6 +341,7 @@ public:
     set("resizeEnabled",boot::there(boot::in(g_base,L"tile-video")));
     voice::old=boot::there(boot::in(g_base,L"music-old")); set("oldMusic",voice::old);
     if(shared::open()) { startDecoder(); voice::begin(); }
+    { unsigned n=0; const unsigned v=boot::there(boot::in(g_base,L"dim-shows"),&n) && n<3 ? n : 0; if(shared::area) shared::area->dimShows=v; set("dimShows",(int)v); }
     readStatus();
     if(shared::area) fullSeen=shared::area->wantFull;
     set("autoStart",boot::wanted(g_base)); autoAt=(GetTickCount()+2500)|1;
