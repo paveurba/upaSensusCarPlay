@@ -162,7 +162,7 @@ try:
     icon = info['oemIcons'][0]; assert info['oemIconVisible'] is True and info['oemIconLabel'] == 'SensusCarPlay' and icon['imageData'][:4] == b'\x89PNG' and struct.unpack('>II', icon['imageData'][16:24]) == (120, 120) == (icon['widthPixels'], icon['heightPixels'])
     l.ask('SETUP', 'rtsp://x/1', b'nope', 400); l.ask('SETUP', '/1', b'bplist00'+b'\xff'*60, 400)
     t = socket.socket(KIND, socket.SOCK_DGRAM); t.bind((HOME, 0)); t.settimeout(5)
-    s = l.ask('SETUP', '/1', {'timingPort': t.getsockname()[1], 'features': ['viewAreas', 'altScreen'], 'name': 'Private Name', 'keepAliveLowPower': True}, pieces=11)
+    s = l.ask('SETUP', '/1', {'timingPort': t.getsockname()[1], 'features': ['viewAreas', 'altScreen'], 'name': 'Private Name', 'model': 'iPhone17,1', 'sourceVersion': '935.7.1', 'keepAliveLowPower': True}, pieces=11)
     assert 'altScreen' in s['enabledFeatures'] and s['keepAlivePort']
     q, a = t.recvfrom(99); assert len(q) == 32 and q[1] == 210 and a[1] == s['timingPort']; now = 0xEE00000012345678
     t.sendto(bytes([128, 211, 0, 7])+bytes(4)+q[24:]+struct.pack('>QQ', now, now), a)
@@ -285,7 +285,7 @@ finally:
     if os.path.exists(work+'/data/dim'): os.remove(work+'/data/dim')      # the scenarios after this one start from a copy of this folder
     time.sleep(.2); open(work+'/data/stop', 'w').close(); out = prog.communicate(timeout=20)[0]; print(out)
 assert prog.returncode == 0
-assert 'the driver display shall show view 1' in out and 'asked for the driver display, view 1: 1 1' in out
+assert '[session] the phone is iPhone17,1, AirPlay 935.7.1, system -' in out and 'the driver display shall show view 1' in out and 'asked for the driver display, view 1: 1 1' in out
 for x in ('by -14 dB (1: not said) within 250 ms', 'by -144 dB (1: not said) within 0 ms', 'by 1 dB (1: not said) within 0 ms'): assert x in out, x
 if tile:
     assert out.count("dock asks for full") == out.count("dock asks for Home") == 1

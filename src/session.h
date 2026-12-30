@@ -761,6 +761,12 @@ bool Line::session(const Request &r) {
         if(offerTile && p.is(p.item(offered,i),"viewAreas")) resize.reset(shared::Whole);
     }
     status->offers=second?1:2;
+    {   // What is at the other end: an iPhone, or a wireless adapter that stands in for one. Its kind and versions, never its name.
+        static const char *const keys[3]={"model","sourceVersion","osBuildVersion"};
+        wchar_t said[3][40];
+        for(unsigned i=0;i<3;i++) { char t[40]={}; p.text(p.get(root,keys[i]),t,sizeof t); if(t[0]) wide(said[i],t,plist::length(t)); else { said[i][0]=L'-'; said[i][1]=0; } }
+        ihu_log(L"[session] the phone is %s, AirPlay %s, system %s",said[0],said[1],said[2]);
+    }
     const unsigned time=p.small(p.get(root,"timingPort"));
     if(time && time<65536) { clock_.phone=from; sock::setPort(clock_.phone,time); clock_.set=false; askTime(); }
     memcpy(events.shared,verify.shared,32); events.wanted=true;

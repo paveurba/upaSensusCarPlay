@@ -4,6 +4,11 @@ A fork of [SensusCarPlay](https://github.com/klusekP/SensusCarPlay-Source) by kl
 
 Based on SensusCarPlay by klusekP and LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+## 1.1.1-upa • A clearer report for wireless adapters
+
+- The report now says what is at the other end of the connection: the iPhone's model, or the name a wireless CarPlay adapter gives itself, and their AirPlay and system versions. No names or addresses.
+- To help find out why the driver display stays empty with a wireless adapter: connect through the adapter with navigation running, wait a minute, then **Stop**, insert a USB stick and choose **Settings > Test > Save to USB**.
+
 ## 1.1.0-upa • Choose what the driver display shows
 
 - **New setting: Settings > General > Driver display.** **Map + turns** is the map with the iPhone's turn card on it, as before. **Turn card** shows only the next turn, large, and needs very little data. **Map only** leaves the turn card out.

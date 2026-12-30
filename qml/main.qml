@@ -18,7 +18,7 @@ Item {
     property int videoY: 0
     // The radio keeps the touches in the upper part of the open tile (banner), but its own titles are only 66 high. Ours is too, and
     // what is below it begins 6 lines later: so much higher than the part that can be touched. Buttons stay in that part.
-    property string version: "1.1.0 upa"
+    property string version: "1.1.1 upa"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
