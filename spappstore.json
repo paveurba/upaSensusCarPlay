@@ -5,17 +5,27 @@
     {
       "id": "0x000000E9",
       "name": "SensusCarPlay",
-      "version": "1.1.1-upa",
-      "versionCode": 71,
-      "summary": "CarPlay on the whole centre screen, the map or turn card on the driver display. Based on SensusCarPlay and LIVI.",
+      "version": "1.1.2-upa",
+      "versionCode": 72,
+      "summary": "CarPlay on the whole centre screen and the map on the driver display. Based on SensusCarPlay and LIVI.",
       "author": "paveurba",
-      "url": "packages/0x000000E9-1.1.1-upa.zip",
-      "size": 351401,
-      "sha256": "1e8a8f41cfb82dd27f3199090d2f17b2a4dfc9a243036aea4207a5157e2d6958",
+      "url": "packages/0x000000E9-1.1.2-upa.zip",
+      "size": 355391,
+      "sha256": "f9fef0c2be90a54902f8a2251d3a69bddc51392d42f4e9bebd06da7f408334e7",
       "ihu": [
         "3.2"
       ],
       "versions": [
+        {
+          "version": "1.1.1-upa",
+          "versionCode": 71,
+          "url": "packages/0x000000E9-1.1.1-upa.zip",
+          "size": 351401,
+          "sha256": "1e8a8f41cfb82dd27f3199090d2f17b2a4dfc9a243036aea4207a5157e2d6958",
+          "ihu": [
+            "3.2"
+          ]
+        },
         {
           "version": "1.1.0-upa",
           "versionCode": 70,
