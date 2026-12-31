@@ -1,5 +1,12 @@
 # SensusCarPlay
 
+> [!NOTE]
+> **upaSensusCarPlay** is paveurba's copy of [klusekP/SensusCarPlay-Source](https://github.com/klusekP/SensusCarPlay-Source); nearly all of the work is klusekP's.
+> Version 1.1.2-upa is the original's 1.0.19-beta. The only addition is that the report also names the kind and versions of the iPhone or adapter at the other end.
+>
+> To install it, in Homebrew (spappstore) on the head unit: **Repositories**, **Add repository**, type `paveurba/upaSensusCarPlay`.
+> The text below is the original's; its packages are in [klusekP/SensusCarPlay](https://github.com/klusekP/SensusCarPlay), the ones of this copy are here in `packages/`.
+
 [![Tests](https://github.com/klusekP/SensusCarPlay-Source/actions/workflows/tests.yml/badge.svg)](https://github.com/klusekP/SensusCarPlay-Source/actions/workflows/tests.yml)
 
 An own CarPlay receiver for the Volvo Sensus head unit (IHU 3.2, Windows CE 7): CarPlay on the whole centre screen, and the phone's map
