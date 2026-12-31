@@ -4,6 +4,14 @@ A fork of [SensusCarPlay](https://github.com/klusekP/SensusCarPlay-Source) by kl
 
 Based on SensusCarPlay by klusekP and LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+## 1.2.0-upa • Driver display only
+
+- **New setting: Settings > General > Driver display only.** The iPhone's map is on the driver display, and CarPlay stays off the centre screen until you ask for it. It is off as shipped, and **Clear data** leaves it alone.
+- To see CarPlay on the centre screen all the same, open the app and tap **Show CarPlay here**, or choose **Apple CarPlay** on the driver display. It stays allowed until the iPhone has been gone for ten seconds.
+- The app has to stay open, as it plays the sound: leave it with the Home button. With **Start with the car** on, the app may still come up when the iPhone connects, if it was not open, but it no longer goes to the full screen by itself.
+- Music and spoken directions still come from the iPhone. As before, the map needs the cable: with wireless adapters the driver display has stayed empty.
+- New and not yet tried in a car. If something is wrong, turn it off again and save the report (**Settings > Test > Save to USB**).
+
 ## 1.1.2-upa • SensusCarPlay 1.0.19 inside
 
 - Brings in everything from SensusCarPlay up to 1.0.19-beta, among it its **Settings > Driver display** page: what to show (map with directions, map only, directions), where the directions stand, the resolution, the map zoom and the arrival time.

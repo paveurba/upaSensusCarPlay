@@ -17,7 +17,7 @@ Item {
     property int videoY: 0
     // The radio keeps the touches in the upper part of the open tile (banner), but its own titles are only 66 high. Ours is too, and
     // what is below it begins 6 lines later: so much higher than the part that can be touched. Buttons stay in that part.
-    property string version: "1.1.2 upa"
+    property string version: "1.2.0 upa"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -92,7 +92,7 @@ Item {
         running===3 ? "The receiver stopped unexpectedly. Save the report to a USB stick (Settings, Test)." :
         running===2 ? (problem ? "The receiver could not begin." : live ? "Disconnected." : joined ? "The iPhone joined but did not finish connecting." : phone ? "The iPhone was found but did not connect." : "The car did not see the iPhone.")+(exported===1 ? " The report is on the USB stick." : " Save the report to a USB stick (Settings, Test).") :
         running===1 ? (step<2 ? "Preparing the receiver. Do not plug in the iPhone yet." :
-                       now ? (mainError ? "iPhone connected, but the centre picture does not work. Stop and save the report (Settings, Test)." : soundError ? "iPhone connected, but the car's sound output does not work. Trying again." : "iPhone connected.") :
+                       now ? (mainError ? "iPhone connected, but the centre picture does not work. Stop and save the report (Settings, Test)." : soundError ? "iPhone connected, but the car's sound output does not work. Trying again." : aside ? (mapPictures ? "The map is on the driver display." : "Waiting for the iPhone to send its map to the driver display.") : "iPhone connected.") :
                        live ? "The iPhone disconnected. Plug it in again or stop the receiver." :
                        joined ? "The iPhone is connecting. Unlock it and allow CarPlay." :
                        phone ? "Calling the iPhone. Unlock it and allow CarPlay." :
@@ -118,6 +118,10 @@ Item {
     property int mapEta: 1
     property int mapSize: 0
     property int mapZoom: 5
+    // The driver display only (only.h): 1 it is chosen; held: CarPlay is kept off this screen now
+    property int mapOnly: 0
+    property int held: 0
+    property bool aside: !!held && !!now && running===1 && !mainError
     property int autoStart: 0
     property int oldMusic: 0                             // music goes the way it did before 1.0.7
     property int autoFailed: 0                           // 1 it could not be changed, 2 it went off by itself
@@ -176,7 +180,7 @@ Item {
             }
             Item {
                 objectName: "gear"
-                visible: !now || !!mainError || page>0
+                visible: !now || !!mainError || aside || page>0
                 width: 178; height: parent.height; anchors.right: parent.right
                 Text {
                     anchors.right: parent.right; anchors.rightMargin: 36; anchors.verticalCenter: parent.verticalCenter
@@ -200,7 +204,7 @@ Item {
                 width: parent.width; horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight
                 font.pixelSize: pane.height>440 ? 28 : 26; color: failed ? warning : secondary
-                text: banner && now && !mainError && !blue ? "Open CarPlay on the centre display." :
+                text: banner && now && !mainError && !blue && !aside ? "Open CarPlay on the centre display." :
                       running || blue || libraries ? words : "Open full screen to get started."
             }
             Rectangle {
@@ -217,7 +221,7 @@ Item {
                 id: illustration
                 anchors.horizontalCenter: parent.horizontalCenter
                 // Leave room for multiline diagnostics without moving the button.
-                y: Math.min(Math.round(parent.height*0.19), connectButton.y-illustration.height-heading.height-instructions.height-84)
+                y: Math.min(Math.round(parent.height*0.19), (aside ? showButton.y : connectButton.y)-illustration.height-heading.height-instructions.height-84)
                 source: "devices.png"
             }
             Text {
@@ -231,6 +235,15 @@ Item {
                 width: parent.width-88; horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap; font.pixelSize: 27
                 color: failed ? warning : secondary; text: words
+            }
+            Rectangle {
+                id: showButton; objectName: "showCarPlay"
+                visible: aside
+                anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: connectButton.top; anchors.bottomMargin: 16
+                width: parent.width-128; height: 96; radius: 48
+                color: showTap.pressed ? "#0055b7" : "#076bdf"
+                Text { anchors.centerIn: parent; font.pixelSize: 32; font.bold: true; color: "white"; text: "Show CarPlay here" }
+                MouseArea { id: showTap; anchors.fill: parent; onClicked: root.probe(15) }
             }
             Rectangle {
                 id: connectButton; objectName: "connect"
@@ -302,6 +315,20 @@ Item {
                           autoFailed ? "The setting could not be changed. Close the app, open it and try again." :
                           autoStart ? "On (experimental). SensusCarPlay gets ready about a minute after the car is started. After the next start, open the app once: only then does it stay on. If the app does not open, restart the car once more, or plug in a USB stick with a file named SensusCarPlay-off." :
                                       "Off. Experimental: turn it on to have CarPlay open by itself when you plug in the iPhone."
+            }
+            Rectangle {
+                objectName: "onlySwitch"
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 220
+                width: parent.width; height: 88; radius: 22; color: surface
+                opacity: onlyTap.enabled ? 1 : 0.5
+                Text { x: 26; y: 13; font.pixelSize: 26; color: "white"; text: "Driver display only" }
+                Text { objectName: "onlyWords"; x: 26; y: 50; font.pixelSize: 19; color: secondary; text: "CarPlay stays off this screen until you ask for it" }
+                Rectangle {
+                    anchors.right: parent.right; anchors.rightMargin: 24; y: 16; width: 98; height: 56; radius: 28
+                    color: mapOnly ? positive : "#525257"
+                    Rectangle { x: mapOnly ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
+                }
+                MouseArea { id: onlyTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(mapOnly ? 14 : 13) }
             }
             Rectangle {
                 objectName: "resizeSwitch"

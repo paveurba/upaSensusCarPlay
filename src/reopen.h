@@ -79,7 +79,7 @@ static bool step(unsigned window,bool seen) {
     enter(window,seen);
     arrive(window);
     const unsigned t=GetTickCount(),c=chosen;
-    if(c && c!=began) { began=c; asked=tries=tiled=0; gone=false; straight=direct; direct=false; again=(c+3000)|1; }
+    if(c && c!=began) { if(!direct) shared::area->allowed=1; began=c; asked=tries=tiled=0; gone=false; straight=direct; direct=false; again=(c+3000)|1; }
     if(began && (int)(t-began)>=(int)Settled) {
         const bool there=window && (int)(t-window)<(int)Silent;
         if(!there) gone=true;

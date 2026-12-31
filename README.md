@@ -2,10 +2,22 @@
 
 > [!NOTE]
 > **upaSensusCarPlay** is paveurba's copy of [klusekP/SensusCarPlay-Source](https://github.com/klusekP/SensusCarPlay-Source); nearly all of the work is klusekP's.
-> Version 1.1.2-upa is the original's 1.0.19-beta. The only addition is that the report also names the kind and versions of the iPhone or adapter at the other end.
+> Version 1.2.0-upa is the original's 1.0.19-beta with [a few changes](#what-is-changed-in-this-copy).
 >
 > To install it, in Homebrew (spappstore) on the head unit: **Repositories**, **Add repository**, type `paveurba/upaSensusCarPlay`.
 > The text below is the original's; its packages are in [klusekP/SensusCarPlay](https://github.com/klusekP/SensusCarPlay), the ones of this copy are here in `packages/`.
+
+## What is changed in this copy
+
+| Change | What it does | Since |
+| --- | --- | --- |
+| **Driver display only** | A switch under **Settings > General**, off as shipped. The iPhone's map is on the driver display, and CarPlay stays off the centre screen until you tap **Show CarPlay here** in the app or choose **Apple CarPlay** on the driver display. The app has to stay open, as it plays the sound: leave it with the Home button. **New, not yet tried in a car.** | 1.2.0-upa |
+| **A clearer report** | The report also names the kind of iPhone, or the name a wireless adapter gives itself, and their versions. | 1.1.1-upa |
+| **An own Homebrew repository** | Packages and `spappstore.json` are in this repository. The app's number is the original's, so it replaces the original on the head unit. | 1.1.0-upa |
+
+The notes for each version are in [README.homebrew.md](README.homebrew.md). Everything else is the original's 1.0.19-beta.
+
+## The original's README
 
 [![Tests](https://github.com/klusekP/SensusCarPlay-Source/actions/workflows/tests.yml/badge.svg)](https://github.com/klusekP/SensusCarPlay-Source/actions/workflows/tests.yml)
 

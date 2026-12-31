@@ -1,7 +1,7 @@
 // src/wheel.h and src/present.h against a pretended radio, which calls its own CarPlay as the real one does.
 #include <ihu/ihu.h>
 namespace quiet { static volatile int wanted,named; static volatile unsigned turn; }
-namespace shared { static struct { unsigned window,opened,reloaded,seen,wantFull,letting; } room_, *area=&room_; static std::vector<unsigned> pressed; static void press(unsigned v) { pressed.push_back(v); } }
+namespace shared { static struct { unsigned allowed,window,opened,reloaded,seen,wantFull,letting; } room_, *area=&room_; static std::vector<unsigned> pressed; static void press(unsigned v) { pressed.push_back(v); } }
 #include "../src/wheel.h"
 #include "../src/present.h"
 static unsigned events[0x40010]; static int locks,rings; static bool free_=true,events_;
@@ -78,13 +78,13 @@ int main() {
     quiet::turn=quiet::turn+1; tiles::step(false,false,false); assert(hear()=="Sta Upd Sou0 Med4 Act1 "); tiles::step(false,false,false); assert(hear()=="");
     // CarPlay chosen in the driver's list. The window stays: nothing is opened, the tiles are told once more
     { using namespace reopen; auto run=[&](unsigned ms,int sign) { int n=0; for(unsigned i=0;i<ms;i+=100) { clock_+=100; if(sign) shared::area->window=clock_; n+=step(shared::area->window,sign==1); } return n; };
-      assert(!run(5000,0) && !opened); chosen=clock_|1; assert(run(10000,1)==1 && !opened && !began && !chosen);
+      assert(!run(5000,0) && !opened); shared::area->allowed=0; chosen=clock_|1; assert(run(10000,1)==1 && !opened && !began && !chosen && shared::area->allowed==1); shared::area->allowed=0;
       // It is closed and comes back
       chosen=clock_|1; run(400,1); assert(!run(1500,0) && !opened); run(1500,0); assert(opened==1); assert(run(3000,1)==1 && !began); run(20000,0); assert(opened==1);
       // It does not come back: two times, no more. Chosen anew while it waits
       opened=0; chosen=clock_|1; run(40000,0); assert(opened==2 && !began); chosen=clock_|1; run(3000,0); assert(opened==3); clock_+=1; chosen=clock_|1; run(1000,0); assert(opened==3); run(1500,0); assert(opened==4); run(9000,1);
       // The door: ours is seen, or on its way already: nothing. It runs unseen: ended, and opened when it is gone
-      opened=0; door=clock_|1; run(5000,1); assert(!door && !opened && !closed); door=clock_|1; run(600,2); assert(!closed); run(400,2); assert(closed==1 && !opened); run(2500,0); assert(opened==1 && closed==1); assert(run(3000,1)==1 && !began && !door && !closing);
+      opened=0; door=clock_|1; run(5000,1); assert(!door && !opened && !closed); door=clock_|1; run(600,2); assert(!closed); shared::area->allowed=0; run(400,2); assert(closed==1 && !opened); run(2500,0); assert(opened==1 && closed==1 && !shared::area->allowed); assert(run(3000,1)==1 && !began && !door && !closing);
       // It is gone already; it does not end; the driver goes on to something else at once
       run(1500,0); door=clock_|1; run(2500,0); assert(opened==2 && closed==1); run(5000,1); door=clock_|1; run(9000,2); assert(closed==2 && opened==2 && !door && !closing); door=clock_|1; run(300,2); door=0; run(5000,2); assert(closed==2 && opened==2);
       door=chosen=clock_|1; run(1500,0); run(1500,0); assert(opened==3 && closed==2); run(9000,1); assert(!door && !began);
@@ -95,7 +95,7 @@ int main() {
       run(9000,1); chosen=clock_|1; run(3000,0); assert(read_==3 && !opened); shared::area->opened=0; run(3000,1); assert(!opened && !began && shared::area->opened); chosen=clock_|1; run(5500,0); assert(read_==4 && !opened); run(1500,0); assert(opened==1 && told_==1); run(3000,1); assert(!began && opened==1);
       chosen=clock_|1; run(9000,1); assert(read_==4 && opened==1 && !began); run(2000,0); door=clock_|1; run(2500,0); assert(read_==4 && opened==2); run(5000,1); opened=0;
       // "Start with the car", and the phone comes: without a window ours is opened, one that is there is left alone. It does not come: that is told
-      opens=0; missing=0; run(9000,1); arrived=1; run(5000,1); assert(!arrived && !opened && full==2); run(3000,0); arrived=1; run(500,0); assert(opened==1); run(3000,1); assert(!began && !chosen && !missing); run(3000,0); arrived=1; opened=0; run(30000,0); assert(opened==2 && missing && !began && read_==4); missing=0; opened=0; run(3000,1);
+      opens=0; missing=0; run(9000,1); arrived=1; run(5000,1); assert(!arrived && !opened && full==2); run(3000,0); shared::area->allowed=0; arrived=1; run(500,0); assert(opened==1 && !shared::area->allowed); run(3000,1); assert(!began && !chosen && !missing); run(3000,0); arrived=1; opened=0; run(30000,0); assert(opened==2 && missing && !began && read_==4); missing=0; opened=0; run(3000,1);
       // The driver had left it, and it sleeps: the tiles are read anew all the same, and it is known that ours runs. Ended meanwhile: it does not
       { const int was=read_; run(5000,1); run(4000,2); chosen=clock_|1; run(9000,2); assert(read_==was+1 && full==3 && sleeps && !opened && !closed && !began && !chosen); chosen=clock_|1; run(3000,0); assert(read_==was+2 && !sleeps); run(3000,1); assert(!began); read_=was; full=2; opened=0; }
       // It was seen for long enough: the driver may leave it
