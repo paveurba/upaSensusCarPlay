@@ -11,6 +11,7 @@
 #include "copy.h"
 #include "flow.h"
 #include "icon.h"
+#include "cluster.h"
 namespace session {
 using sock::S; using sock::None; using sock::Address;
 using plist::Big; using plist::Ref; using plist::Node;
@@ -21,16 +22,9 @@ static check::Status *status;
 static unsigned heard;                                    // when the phone last said something
 static const char MainId[]="4d6f1f5e-5a0c-4c57-9d5b-0c1b7e2a0001",MapId[]="4d6f1f5e-5a0c-4c57-9d5b-0c1b7e2a0002";
 // What the phone draws for the driver display is left to the phone: Google Maps brings its own
-// picture there, Apple Maps the map with the route (both seen in the car). The setting (shared.h, dimShows) picks one
-// of the phone's three views: 0 the map with the turn card on it, 1 only the turn card, 2 only the map. The second and third
-// are the addresses that other receivers use (DiPlay, mhi2-au37x-carplay); not tried in this car yet.
-static const char *const MapUrls[3]={"maps:/car/instrumentcluster?showCompass=no&showETA=yes&showSpeedLimit=user",
-    "maps:/car/instrumentcluster/instructioncard",
-    "maps:/car/instrumentcluster/map?showCompass=no&showETA=yes&showSpeedLimit=user&maneuverLayout=topAligned"};
-static unsigned mapShows;                                 // what the phone was last asked for
-static unsigned shows() { const unsigned v=__atomic_load_n(&shared::area->dimShows,__ATOMIC_ACQUIRE); return v<3 ? v : 0; }
+// picture there, Apple Maps the map with the route (both seen in the car).
 static const char ListType[]="application/x-apple-binary-plist";
-enum : unsigned { Width=shared::MainWidth, Height=shared::MainHeight, MapWidth=640, MapHeight=480 };
+enum : unsigned { Width=shared::MainWidth, Height=shared::MainHeight };
 static bool openDoors() {
     for(unsigned base=52100;base<52200;base+=20) {
         unsigned i=0;
@@ -83,42 +77,15 @@ enum : unsigned { MostPicture=1536*1024, MostSettings=512 };
 static projection::Flow<(4u<<20)> flow;                   // the map, on its way to the decoder
 static unsigned wantMap;                            // the decoder asks for a whole picture
 alignas(8) static u8 unit[MostSettings+MostPicture];
-struct Bits {
-    const u8 *p; unsigned n,at;
-    unsigned one() { if(at>=8*n) { at++; return 0; } const unsigned b=p[at/8]>>(7-at%8)&1; at++; return b; }
-    unsigned many(unsigned k) { unsigned v=0; while(k--) v=v<<1|one(); return v; }
-    unsigned ue() { unsigned z=0; while(z<31 && at<8*n && !one()) z++; return (1u<<z)-1+many(z); }
-    int se() { const unsigned v=ue(); return v&1 ? (int)(v/2+1) : -(int)(v/2); }
-};
-// The size of the picture out of a sequence parameter set
+// The size of the picture out of a sequence parameter set, which comes without a start code
 static bool size(const u8 *s,unsigned n,unsigned &w,unsigned &h) {
-    static u8 raw[256];
-    unsigned k=0;
-    for(unsigned i=1;i<n && k<sizeof raw;i++) if(!(i>2 && s[i]==3 && !s[i-1] && !s[i-2])) raw[k++]=s[i];
-    Bits b={raw,k,0};
-    const unsigned profile=b.many(8);
-    b.many(16); b.ue();
-    unsigned chroma=1;
-    if(profile==100 || profile==110 || profile==122 || profile==244 || profile==44 || profile==83 || profile==86 || profile==118 || profile==128) {
-        chroma=b.ue(); if(chroma==3) b.one();
-        b.ue(); b.ue(); b.one();
-        if(b.one()) for(unsigned i=0;i<(chroma==3?12u:8u);i++) if(b.one()) { int last=8,next=8; for(unsigned j=0;j<(i<6?16u:64u);j++) { if(next) next=(last+b.se()+256)%256; if(next) last=next; } }
-    }
-    b.ue();
-    const unsigned order=b.ue();
-    if(!order) b.ue(); else if(order==1) { b.one(); b.se(); b.se(); const unsigned c=b.ue(); for(unsigned i=0;i<c && i<256;i++) b.se(); }
-    b.ue(); b.one();
-    w=(b.ue()+1)*16; h=(b.ue()+1)*16;
-    const unsigned frames=b.one();
-    if(!frames) { h*=2; b.one(); }
-    b.one();
-    if(b.one()) {
-        const unsigned x=chroma==1||chroma==2?2:1,y=(chroma==1?2:1)*(frames?1:2);
-        const unsigned l=b.ue(),r=b.ue(),t=b.ue(),d=b.ue();
-        if((l+r)*x>=w || (t+d)*y>=h) return false;
-        w-=(l+r)*x; h-=(t+d)*y;
-    }
-    return b.at<=8*k && w<=4096 && h<=4096;
+    static u8 coded[3+MostSettings]={0,0,1};
+    if(n>MostSettings) return false;
+    memcpy(coded+3,s,n);
+    const auto z=projection::pictureSize(coded,3+n);
+    if(!z.w) return false;
+    w=(unsigned)z.w; h=(unsigned)z.h;
+    return true;
 }
 static void viewConfig(const u8 *header);
 struct Stream {
@@ -224,11 +191,11 @@ static bool offerTile;
 static void display(Node *to,bool map) {
     Node *d=w.add(to,w.dict());
     const bool multiple=offerTile && !map;
-    const unsigned wide=map?MapWidth:multiple?(unsigned)shared::Canvas:Width,high=map?MapHeight:Height;
+    const unsigned wide=map?cluster::width():multiple?(unsigned)shared::Canvas:Width,high=map?cluster::of(480):Height;
     w.set(d,"uuid",map?MapId:MainId); w.set(d,"type",map?111u:110u); w.set(d,"maxFPS",30u);
     w.set(d,"widthPixels",wide); w.set(d,"heightPixels",high);
-    w.set(d,"widthPhysical",map?110u:multiple?157u:129u);      // as many to the millimetre as without the tile
-    w.set(d,"heightPhysical",map?83u:148u);
+    w.set(d,"widthPhysical",map?cluster::of(110):multiple?157u:129u);      // as many to the millimetre as without the tile
+    w.set(d,"heightPhysical",map?cluster::of(83):148u);
     w.set(d,"features",10u); w.set(d,"primaryInputDevice",1u);
     w.set(d,"cornerMasks",w.truth(false)); Node *adjacent=w.set(d,"adjacentViewAreas",w.array());
     if(multiple) w.add(adjacent,w.number(1));
@@ -239,13 +206,13 @@ static void display(Node *to,bool map) {
     for(unsigned i=0;i<(multiple ? 2u : 1u);i++) {
         const unsigned h=i ? (unsigned)shared::TileHeight : high,across=multiple && !i ? (unsigned)Width : wide;
         Node *v=w.add(areas,area(0,0,across,h));
-        Node *safe=w.set(v,"safeArea",map ? area(88,42,464,370) : area(0,0,across,h));
+        Node *safe=w.set(v,"safeArea",map ? area(cluster::of(88),cluster::of(42),cluster::of(464),cluster::of(370)) : area(0,0,across,h));
         // With true the phone rounds the corners no longer, and not on the whole screen afterwards either (its own log, logi68)
         w.set(safe,"drawUIOutsideSafeArea",w.truth(false));
         w.set(v,"viewAreaTransitionControl",w.truth(multiple)); w.set(v,"viewAreaSupportsFocusTransfer",w.truth(false));
     }
     w.set(d,"initialViewArea",0u);
-    if(map) { mapShows=shows(); w.set(d,"initialURL",MapUrls[mapShows]); }
+    if(map) w.set(d,"initialURL",cluster::url());
 }
 #define FINGER(Across) 0x05,0x0d,0x09,0x22,0xa1,0x02,0x09,0x38,0x75,0x08,0x95,0x01,0x81,0x02,0x15,0x00,0x25,0x01,0x09,0x33,0x75,0x01,0x95,0x01,0x81,0x02,0x95,0x07,0x81,0x03, \
     0x05,0x01,0x26,(Across)&255,(Across)>>8,0x09,0x30,0x75,0x10,0x95,0x01,0x81,0x02,0x26,Height&255,Height>>8,0x09,0x31,0x81,0x02,0xc0
@@ -264,6 +231,7 @@ static void makeMac() { const char *h="0123456789ABCDEF"; for(int i=0;i<6;i++) {
 static const char Name[]="SensusCarPlay",Version[]="950.7.1";
 static const Big Features=0x6144540380ull;
 static unsigned info() {
+    if(!status->now) cluster::read();                      // never in the middle of a session
     w.clear();
     Node *r=w.dict();
     w.set(r,"sourceVersion",Version); w.set(r,"features",w.number(Features)); w.set(r,"statusFlags",4u);
@@ -365,8 +333,8 @@ static bool answer(S to,pairing::Cipher &c,const Request &r,unsigned code,const 
     t.add("Content-Length: "); t.add(n); t.add("\r\n\r\n");
     return send(to,c,t,body,n);
 }
-static struct { S line; pairing::Cipher c; u8 box[32768],plain[65536]; unsigned n,pn,cseq; u8 shared[32]; bool wanted; } events;
-static void endEvents() { sock::close(events.line); events.line=None; events.n=events.pn=0; events.c.on=false; events.wanted=false; }
+static struct { S line; pairing::Cipher c; u8 box[32768],plain[65536]; unsigned n,pn,cseq; u8 shared[32]; bool wanted,stuck; } events;     // stuck: the phone does not read any more
+static void endEvents() { sock::close(events.line); events.line=None; events.n=events.pn=0; events.c.on=false; events.wanted=events.stuck=false; }
 // On the events socket an iPhone may omit CSeq. Count every POST, including
 // HID and key frames. Keep timed-out slots for late replies. If the queue fills,
 // trust only explicit numbers until the next connection.
@@ -391,11 +359,12 @@ static struct {
     }
 } replies;
 static bool postEvent(Node *r) {
-    if(events.line==None) return false;
+    if(events.line==None || events.stuck) return false;
     static Text t; t.n=0;
     const unsigned n=w.finish(r,message,sizeof message);
     t.add("POST /command RTSP/1.0\r\nContent-Type: "); t.add(ListType); t.add("\r\nContent-Length: "); t.add(n); t.add("\r\nCSeq: "); t.add(++events.cseq); t.add("\r\n\r\n");
-    if(!n || !send(events.line,events.c,t,message,n)) return false;
+    if(!n) return false;
+    if(!send(events.line,events.c,t,message,n)) { events.stuck=sock::slow; return false; }
     if(offerTile) replies.sent(events.cseq);
     return true;
 }
@@ -485,13 +454,14 @@ static unsigned mapAsked,mapTries,keyAt[2];
 static void askMap() {
     w.clear();
     Node *p=w.dict();
-    mapShows=shows();
-    w.set(p,"uuid",MapId); w.set(p,"url",MapUrls[mapShows]);
+    w.set(p,"uuid",MapId); w.set(p,"url",cluster::url());
     const bool shown=command("showUI",p);
     const bool key=wholePicture(MapId);
-    ihu_log(L"[events] asked for the driver display, view %u: %u %u",mapShows,shown,key);
+    ihu_log(L"[events] asked for the driver display: %u %u",shown,key);
     mapAsked=GetTickCount(); ++mapTries;
 }
+// One step. The phone hands it to the app that draws the map, and does not say what became of it
+static bool zoomMap(bool out) { w.clear(); Node *p=w.dict(); w.set(p,"uuid",MapId); w.set(p,"zoomDirection",out ? 1u : 0u); return command("changeMapZoomLevel",p); }
 // A dock press asks the radio to move. Only an actual change of layout, by the radio or
 // after that press, tells the phone to resize. Never treat the collapsed title as a tile.
 static struct {
@@ -610,7 +580,7 @@ static void onEvents() {
     Request r; unsigned taken; int e;
     while((e=parse(events.plain,events.pn,r,taken))==1) {
         if(begins(r.method,r.methodSize,"RTSP/") || begins(r.method,r.methodSize,"HTTP/")) { resize.reply(r); if(!begins(r.path,r.pathSize,"200")) ihu_log(L"[events] the phone refuses a command: %u%u%u",r.pathSize>2?r.path[0]-'0':0,r.pathSize>2?r.path[1]-'0':0,r.pathSize>2?r.path[2]-'0':0); }
-        else answer(events.line,events.c,r,200,0,0,0);
+        else if(!answer(events.line,events.c,r,200,0,0,0)) events.stuck=sock::slow;
         memmove(events.plain,events.plain+taken,events.pn-taken); events.pn-=taken;
     }
     if(e<0) endEvents();
@@ -679,7 +649,7 @@ static void endSession() {
     screen[0].end(); screen[1].end(); endEvents();
     for(Sounds &s:sounds) s.end();
     status->soundKind=0;
-    clock_.phone=Address{}; mapAsked=mapTries=0;
+    clock_.phone=Address{}; mapAsked=mapTries=0; cluster::restart();
     contact[0]={}; contact[1]={}; twoLogged=false;        // a finger that was down when the phone went would be down for the next one
 }
 void Line::end() { if(owner==this) { endSession(); ++status->ended; } sock::close(line); line=None; n=pn=0; c.on=false; good=false; verify.open=setup.open=false; }
@@ -917,7 +887,11 @@ static void step(unsigned ms) {
     const unsigned t=GetTickCount();
     if(clock_.phone.b[0] && t-clock_.last>=1000) askTime();
     if(events.line!=None && status->now && screen[0].wanted && !screen[1].count && mapTries<4 && (!mapTries || t-mapAsked>5000)) askMap();
-    else if(events.line!=None && status->now && shows()!=mapShows && (!mapAsked || t-mapAsked>1000)) { ihu_log(L"[events] the driver display shall show view %u",shows()); mapTries=0; askMap(); }      // also when the phone began the map by itself, from initialURL
+    if(events.line!=None && status->now) switch(const unsigned what=cluster::due(screen[1].count,t)) {
+        case 0: break;
+        case 1: askMap(); break;
+        default: ihu_log(L"[map] a step %s: %u",what==2 ? L"nearer" : L"further away",zoomMap(what==3));
+    }
     if(events.line!=None && status->now) {
         if(resize.pending || shared::area->confirmed==shared::Unknown) fingersDone=shared::area->fingers;
         else fingers();
@@ -928,7 +902,7 @@ static void step(unsigned ms) {
         for(unsigned i=0;i<2;i++) if(screen[i].line!=None && *want[i] && t-keyAt[i]>1000) { *want[i]=0; keyAt[i]=t; wholePicture(i?MapId:MainId); }
     } else { if(resize.pending) resize.reset(shared::Unknown); fingersDone=shared::area->fingers; keysDone=shared::area->keys; takenSeen=shared::area->taken; returnedSeen=shared::area->returned; sound_=Theirs; }
     // A cable that is pulled out says nothing. The phone answers for the clock every second.
-    if(owner && t-heard>5000) { ihu_log(L"[session] the phone is silent"); owner->end(); }
+    if(owner && (events.stuck || t-heard>5000)) { ihu_log(L"[session] the phone %s",events.stuck ? L"does not read any more" : L"is silent"); owner->end(); }
     for(Line &l:lines) if(l.line!=None && &l!=owner && t-l.heardAt>30000) { ihu_log(L"[control] an idle line is closed"); l.end(); }
     if(n<=0) { resize.step(); return; }
     // What is open first: a new line may take the place of an old one.
@@ -951,6 +925,8 @@ static void step(unsigned ms) {
         const S s=sock::accept(door[i],from);
         if(s==None) continue;
         sock::direct(s);
+        // Events and pictures are for the phone of this session only, as the sound is
+        if(i!=Control && (!owner || !sock::same(from,owner->from))) { ihu_log(L"[net] a line from another device is refused"); sock::close(s); continue; }
         if(i==Control) {
             Line *l=0;
             for(Line &k:lines) if(k.line==None) l=&k;

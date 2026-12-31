@@ -1,6 +1,6 @@
 """A pretended iPhone for tests/host.cpp, with the 'cryptography' package and plistlib as the second opinion.
 usage: phone.py <host program> <work folder>"""
-import hashlib, os, plistlib, socket, struct, subprocess, sys, time
+import hashlib, os, plistlib, socket, struct, subprocess, sys, threading, time
 from cryptography.hazmat.primitives.asymmetric import x25519, ed25519, padding
 from cryptography.hazmat.primitives.asymmetric.utils import Prehashed
 from cryptography.hazmat.primitives import hashes, serialization
@@ -105,6 +105,20 @@ def auth(l):
     sig = Cipher(algorithms.AES(d(b'AES-KEY')), modes.CTR(d(b'AES-IV'))).decryptor().update(sig)
     pub = serialization.load_pem_private_key(open(work+'/data/key.pem', 'rb').read(), None).public_key()
     pub.verify(sig, hashlib.sha1(theirs+mine).digest(), padding.PKCS1v15(), Prehashed(hashes.SHA1()))
+def stranger(port):
+    """Another device takes the line first: it is closed at once. Only over IPv4, where this computer has a second address"""
+    s = socket.socket(KIND, socket.SOCK_STREAM); s.settimeout(3); to = HOME
+    if KIND != socket.AF_INET: s.close(); return
+    try: s.bind(('127.0.0.2', 0))                         # Linux has them all
+    except OSError:                                       # a Mac: its own address in the network, if it has one. Nothing is sent
+        u = socket.socket(KIND, socket.SOCK_DGRAM)
+        try: u.connect(('192.0.2.1', 9)); to = u.getsockname()[0]
+        except OSError: s.close(); return print('no second address: a stranger is not tried')
+        finally: u.close()
+    s.connect((to, port))
+    try: assert s.recv(1) == b'', 'a stranger is let in'
+    except ConnectionResetError: pass
+    s.close(); print('a stranger is refused')
 def picture(size):
     f = work+f'/{size}.mp4'
     subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'testsrc=size={size}:rate=10:duration=1', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-profile:v', 'high', f])
@@ -155,8 +169,10 @@ try:
             assert area['safeArea']['drawUIOutsideSafeArea'] is False      # true takes the round corners away
             for rect, y in ((area, 0), (area['safeArea'], top)):
                 assert (rect['originXPixels'], rect['originYPixels'], rect['widthPixels'], rect['heightPixels']) == (0, y, 912 if i else 748, height-y)
-    a = d[111]['viewAreas'][0]['safeArea']; assert (a['originXPixels'], a['originYPixels'], a['widthPixels'], a['heightPixels']) == (88, 42, 464, 370), a
-    assert (d[110]['widthPixels'], d[110]['heightPixels'], d[111]['widthPixels'], d[111]['heightPixels']) == (912 if tile else 748, 856, 640, 480) and d[111]['initialURL'].startswith('maps:')
+    chosen = bool(os.environ.get('CHOSEN')); view = 'maps:/car/instrumentcluster?showCompass=no&showETA=' + ('no&showSpeedLimit=user&maneuverLayout=rightAligned' if chosen else 'yes&showSpeedLimit=user')
+    a = d[111]['viewAreas'][0]['safeArea']; assert (a['originXPixels'], a['originYPixels'], a['widthPixels'], a['heightPixels']) == ((110, 53, 580, 463) if chosen else (88, 42, 464, 370)), a
+    assert (d[111]['widthPhysical'], d[111]['heightPhysical']) == ((138, 104) if chosen else (110, 83))
+    assert (d[110]['widthPixels'], d[110]['heightPixels'], d[111]['widthPixels'], d[111]['heightPixels']) == (912 if tile else 748, 856, *((800, 600) if chosen else (640, 480))) and d[111]['initialURL'].startswith('maps:')
     assert all(x['audioOutputFormats'] == 0x800 for x in info['audioFormats'] if x['type'] == 101)    # of several the phone takes the lowest
     assert info['features'] == 0x6144540380 and info['modes']['appStates'][1]['speechMode'] == -1.0 and len(info['audioFormats']) == 8 and all(x['type'] < 102 and x['audioOutputFormats'] < 0x1000 for x in info['audioFormats']) and len(info['hidDevices'][0]['hidDescriptor']) == 109
     icon = info['oemIcons'][0]; assert info['oemIconVisible'] is True and info['oemIconLabel'] == 'SensusCarPlay' and icon['imageData'][:4] == b'\x89PNG' and struct.unpack('>II', icon['imageData'][16:24]) == (120, 120) == (icon['widthPixels'], icon['heightPixels'])
@@ -171,13 +187,15 @@ try:
         r = t.recv(99)
         if r[1] == 211: break
     x, y = struct.unpack('>QQ', r[16:]); assert r[8:16] == b'ABCDEFGH' and 0 <= x-now < 1 << 32 and y >= x, (hex(x), hex(now))
+    stranger(s['eventPort'])
     e = Line(s['eventPort']); e.on(hkdf(z, 'Events-Salt', 'Events-Read-Encryption-Key'), hkdf(z, 'Events-Salt', 'Events-Write-Encryption-Key'))
     big = 17293822569102704642
     m = l.ask('SETUP', '/1', {'streams': [{'type': 110, 'streamConnectionID': big}]})['streams'][0]
     l.ask('RECORD', '/1')
     said = [e.message() for _ in range(2)]; assert all(x[0] == 'POST /command RTSP/1.0' for x in said)
-    said = [plistlib.loads(x[2]) for x in said]; assert [x['type'] for x in said] == ['showUI', 'forceKeyFrame'] and said[0]['params'] == {'uuid': d[111]['uuid'], 'url': 'maps:/car/instrumentcluster?showCompass=no&showETA=yes&showSpeedLimit=user'} and d[111]['initialURL'] == said[0]['params']['url']
+    said = [plistlib.loads(x[2]) for x in said]; assert [x['type'] for x in said] == ['showUI', 'forceKeyFrame'] and said[0]['params'] == {'uuid': d[111]['uuid'], 'url': view} and d[111]['initialURL'] == said[0]['params']['url']
     e.send(b'RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 0\r\n\r\nRTSP/1.0 200 OK\r\nCSeq: 2\r\n\r\n'); e.ask('POST', '/command', {'type': 'x'})
+    stranger(m['dataPort'])
     s1, n1 = stream(m['dataPort'], z, big, f'{canvas}x856')
     said = []
     while len(said) < 12: said.append(plistlib.loads(e.message()[2]))
@@ -192,7 +210,18 @@ try:
     keys = [x['hidReport'] for x in said if x['type'] == 'hidSendReport' and x['uuid'] == '2a2a2a2c']; assert keys == [b'\3', b'\0', b'\4', b'\0', b'\5', b'\0'], keys
     m = l.ask('SETUP', '/1', {'streams': [{'type': 111, 'streamConnectionID': 7}, {'type': 100, 'audioType': 'media', 'audioFormat': 0x800, 'streamConnectionID': 9}, {'type': 130}]})['streams']
     assert [x['type'] for x in m] == [111, 100] and m[1]['streamConnectionID'] == 9
-    s2, n2 = stream(m[0]['dataPort'], z, 7, '640x480', spoil=True)
+    s2, n2 = stream(m[0]['dataPort'], z, 7, '800x600' if chosen else '640x480', spoil=True)
+    if chosen:      # the address once more with the first picture, then two steps further away, not at once and not together
+        steps, begun, again = [], time.time(), False
+        def alive():    # a phone that says nothing for five seconds is gone
+            while len(steps) < 2: t.sendto(bytes([128, 210, 0, 7])+bytes(20)+b'ABCDEFGH', a_); time.sleep(1)
+        a_ = (HOME, s['timingPort']); threading.Thread(target=alive, daemon=True).start()
+        while len(steps) < 2:
+            x = plistlib.loads(e.message()[2])
+            if x['type'] == 'showUI': assert not steps and x['params']['url'] == view; again = True
+            if x['type'] == 'changeMapZoomLevel': assert x['params'] == {'uuid': d[111]['uuid'], 'zoomDirection': 1}, x; steps.append(time.time()-begun)
+        assert again and steps[0] > 5.5 and steps[1]-steps[0] > .5, steps
+        print('OK'); sys.exit()
     if tile:
         uuid = d[110]['uuid']
         scenario = os.getenv('LIVE_TILE')
@@ -269,12 +298,6 @@ try:
     owner = [x['params']['resources'][0] if x['type'] == 'changeModes' else x['params']['hidReport'] if 'params' in x and 'hidReport' in x['params'] else x.get('hidReport') for x in owner if x['type'] != 'forceKeyFrame']
     assert [(x['resourceID'], x['transferType']) for x in owner if isinstance(x, dict)] == [(2, 3), (2, 4), (2, 3), (2, 1), (2, 2)], owner
     assert owner[0]['unborrowConstraint'] == 500 and owner[3]['takeConstraint'] == 500 and owner[3]['borrowConstraint'] == 100 and owner[5:] == [b'\1', b'\0'], owner
-    # The setting changes while the phone is there: the driver display is asked for the turn card alone, at once
-    open(work+'/data/dim', 'w').close(); later = []
-    while not any(x['type'] == 'showUI' for x in later) and len(later) < 30: later.append(plistlib.loads(e.message()[2]))
-    shown = [x['params'] for x in later if x['type'] == 'showUI']
-    assert shown == [{'uuid': d[111]['uuid'], 'url': 'maps:/car/instrumentcluster/instructioncard'}], later
-    assert plistlib.loads(e.message()[2]) == {'type': 'forceKeyFrame', 'params': {'uuid': d[111]['uuid']}}
     l.ask('POST', '/command', {'type': 'modesChanged', 'params': {'resources': [{'resourceID': 1, 'entity': 1}, {'resourceID': 2, 'entity': 2, 'permanentEntity': 1}]}})
     l.ask('POST', '/command', {'type': 'duckAudio', 'params': {'durationMs': 250, 'volume': -14.5}}); l.ask('POST', '/command', {'type': 'unduckAudio', 'params': {'durationMs': 250}}); l.ask('POST', '/command', {'type': 'duckAudio', 'params': {'durationMs': -3, 'volume': -900}}); l.ask('POST', '/command', {'type': 'duckAudio'})
     l.ask('POST', '/command', {'type': 'modesChanged', 'params': {'long': 'y'*40000}}); l.ask('TEARDOWN', '/1', {'streams': [{'type': 100}]}); assert l.ask('POST', '/feedback') == b''
@@ -282,10 +305,9 @@ try:
     # Somebody without the key gets nothing and stops nobody.
     b = Line(port); b.ask('GET', '/info'); b.s.close()
 finally:
-    if os.path.exists(work+'/data/dim'): os.remove(work+'/data/dim')      # the scenarios after this one start from a copy of this folder
     time.sleep(.2); open(work+'/data/stop', 'w').close(); out = prog.communicate(timeout=20)[0]; print(out)
 assert prog.returncode == 0
-assert '[session] the phone is iPhone17,1, AirPlay 935.7.1, system -' in out and 'the driver display shall show view 1' in out and 'asked for the driver display, view 1: 1 1' in out
+assert '[session] the phone is iPhone17,1, AirPlay 935.7.1, system -' in out
 for x in ('by -14 dB (1: not said) within 250 ms', 'by -144 dB (1: not said) within 0 ms', 'by 1 dB (1: not said) within 0 ms'): assert x in out, x
 if tile:
     assert out.count("dock asks for full") == out.count("dock asks for Home") == 1

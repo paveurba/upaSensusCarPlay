@@ -83,6 +83,11 @@ This is a workaround and may not help in every car. If it does not, please [open
 CarPlay stays visible and usable in the open tile on the home screen, and not only on the whole screen. Turn it on in
 **Settings → General → Live CarPlay tile**. [How to turn it on, with a picture](docs/live-tile.md).
 
+### The map on the driver display
+
+The size of the directions, the zoom of the map and what is shown on the driver display are chosen in **Settings → Driver display**.
+[All settings, with pictures](docs/driver-display.md).
+
 ## How we made it
 
 1. **Looking first.** A diagnostic app showed what the car offers: its H.264 decoder, the queue its CarPlay writes pictures to, and the planes of

@@ -7,7 +7,6 @@ v0.1 (commit 86e343f), MIT licence (see `LICENSE` in this folder):
 * `include/ihu/`: hand-written Windows CE declarations
 * `spec/coredll.spec`: the coredll functions that are imported
 * `tools/ihu-cefix.py`: post-link fix-ups the unit's loader needs
-* `tools/ihu-manifest.py`: writes `ManifestFile.ini` from `app.conf`
 
 SPAppstore is a separate project. These files are used under their licence;
 that is the whole relationship.

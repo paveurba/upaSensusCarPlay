@@ -4,6 +4,12 @@ A fork of [SensusCarPlay](https://github.com/klusekP/SensusCarPlay-Source) by kl
 
 Based on SensusCarPlay by klusekP and LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+## 1.1.2-upa • SensusCarPlay 1.0.19 inside
+
+- Brings in everything from SensusCarPlay up to 1.0.19-beta, among it its **Settings > Driver display** page: what to show (map with directions, map only, directions), where the directions stand, the resolution, the map zoom and the arrival time.
+- That page replaces the **Driver display** row on the General page from 1.1.0-upa. It counts from the next time the iPhone connects. A choice made in 1.1.0 or 1.1.1 is not carried over: choose again once.
+- The report still names what is at the other end of the connection (1.1.1-upa).
+
 ## 1.1.1-upa • A clearer report for wireless adapters
 
 - The report now says what is at the other end of the connection: the iPhone's model, or the name a wireless CarPlay adapter gives itself, and their AirPlay and system versions. No names or addresses.
@@ -27,6 +33,19 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 5. Only now plug the iPhone in again.
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
+
+## 1.0.19-beta • Your map on the driver display
+
+- **New settings for the driver display**, under **Settings > Driver display**. [All settings, with pictures](docs/driver-display.md).
+  - **Resolution:** 640 × 480, 720 × 540 or 800 × 600. A higher one makes the directions smaller and shows more of the map, in every navigation app.
+  - **Map zoom:** up to five steps closer or further away. Apple Maps and Google Maps follow it, Waze does not.
+  - **What is shown, and where:** the map with directions, the map only or the directions only; directions on the left, on the right or at the top; arrival time on or off. These are meant for Apple Maps, other apps may ignore them.
+  - The choices are kept and count from the next connection on. With nothing changed, the map looks as before.
+- **Smoother picture on the centre screen:** the graphics chip now reads the decoder's pictures directly instead of having them copied. If the radio does not support it, the app goes on as before.
+- **The live tile keeps its picture** while it changes between the tile and the whole screen.
+- **Start with the car** is no longer switched off by two short drives, and an update has to prove itself again.
+- **More reliable:** the app tries again when the car's sound output fails, a phone that stops answering does not block **Stop** any more, an old map goes away when its decoder has given up, and **Save to USB** does not freeze the screen.
+- Thanks to Egor Blinov ([escaton](https://github.com/escaton)) for the smoother picture and the live tile, and to Alec Meelan ([alecmeelan](https://github.com/alecmeelan)) for the code review and its fixes!
 
 ## 1.0.18-beta • CarPlay in the open tile
 

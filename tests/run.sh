@@ -15,11 +15,12 @@ bash tests/build-host.sh "$T"
 rm -f "$T/data/stop"
 names=(); ids=()
 run() { local n=$1; shift; perl -e 'alarm 60; exec @ARGV' "$@" > "$T/$n.out" 2>&1 & names+=("$n"); ids+=($!); }
-for n in voice plane quiet route wheel decoder bluetooth names dns full fourth choice home boot live; do run $n "$T/$n"; done
+for n in voice plane quiet route wheel decoder bluetooth names dns full fourth choice home boot live cluster; do run $n "$T/$n"; done
 run voice-lent "$T/voice" lent
 run voice-media "$T/voice" media
 run voice-notice "$T/voice" notice
-for way in programs yes no silent lost; do run receiver-$way "$T/receiver" $way; done
+run voice-end "$T/voice" end
+for way in programs yes no silent lost slow mend; do run receiver-$way "$T/receiver" $way; done
 run phone "$P" tests/phone.py "$T/host" "$T"
 run preview "$P" preview.py --test
 run qml51 "$P" tests/qml51.py
@@ -34,6 +35,8 @@ names=(); ids=()
 finish
 # Over IPv4, as through the hotspot. One after the other: on this computer they would share the ports.
 run receiver-air "$T/receiver" air
+mkdir -p "$T/chosen"; cp -R "$T/data" "$T/chosen/"; rm -f "$T/chosen/data/stop"
+run phone-chosen env CHOSEN=1 "$P" tests/phone.py "$T/host" "$T/chosen"
 finish
 for scenario in four timeout geometry silent; do
     mkdir -p "$T/$scenario"; cp -R "$T/data" "$T/$scenario/"; rm -f "$T/$scenario/data/stop"

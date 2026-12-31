@@ -47,8 +47,8 @@ struct Area {
     unsigned across;                                     // how much of the width of its picture the phone uses, 0: not said (session.h)
     unsigned place,confirmed,expand;                     // expand: the phone asks the app for the whole screen
     unsigned micMode;                                     // the microphone is set up for a call (voice.h); to be undone
+    unsigned borrowed;                                    // for which kind of sound the radio holds its own back (lent.h); to be given back
     unsigned micRate,micIn,micOut; short mic[MicSize];   // micRate: 0, the phone does not listen
-    unsigned dimShows;                                   // the driver display: 0 the map with the turn card, 1 only the turn card, 2 only the map (session.h)
 };
 static Area *area;
 #ifndef TEST
@@ -73,6 +73,11 @@ static void clear() {
     for(unsigned i=0;i<sizeof area->ring/4;i++) r[i]=0;    // an old picture would be found again
     for(unsigned i=1;i<6;i++) area->queue[i]=0;
     __atomic_store_n(&area->queue[0],(unsigned)projection::Queue::Magic,__ATOMIC_RELEASE);
+}
+// The receiver has gone, or begins: nobody else ends the sound and the microphone of the one before
+static void hush() {
+    for(Sound &s:area->sound) __atomic_store_n(&s.on,0u,__ATOMIC_RELEASE);
+    area->micRate=0; area->duck=0;
 }
 // data: aligned to four bytes, the parts with their lengths in front
 static bool put(const void *data,unsigned n) {

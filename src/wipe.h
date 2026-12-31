@@ -23,10 +23,10 @@ static unsigned run(const wchar_t *base) {
         stay=L"music-old"; i=0;
         while(stay[i] && entry.cFileName[i]==stay[i]) ++i;
         if(!stay[i]) continue;
-        stay=L"dim-shows"; i=0;
+        stay=L"tile-video"; i=0;
         while(stay[i] && entry.cFileName[i]==stay[i]) ++i;
         if(!stay[i] && !entry.cFileName[i]) continue;
-        stay=L"tile-video"; i=0;
+        stay=L"map-view"; i=0;
         while(stay[i] && entry.cFileName[i]==stay[i]) ++i;
         if(!stay[i] && !entry.cFileName[i]) continue;
         wsprintfW(path,L"%sdata\\%s",base,entry.cFileName);
