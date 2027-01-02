@@ -36,6 +36,7 @@ struct Rect { int x,y,w,h; };
 // Exchange one NV12 picture. Only the centre screen may borrow an OMX buffer.
 struct Motion {
     enum : U { Width=912,Height=1024 };
+    U inputTag,outputTag;
     U vw,vh;                                              // changed only while nothing is drawn
     Counter active,takes,ready,decoded,drawn,skipped,sent;    // takes: somebody draws
     Counter available[2][32];
@@ -96,6 +97,9 @@ static U give(Component *c,Buffer *b) { b->flags=b->length=b->offset=0; return c
 // Until the source pauses or the picture changes its size: 0.
 static U play(Component *c,U port[][24]) {
     U sent=0,got=0,at=0,first=0;
+    // timeLo advances by an odd number. Its low six bits address 64
+    // distinct stamps, even across rollover. Never guess on a missing stamp.
+    struct Stamp { U time,tag; } stamps[64]={};
     // One picture may be drawn, one held here and one still being decoded.
     const bool borrow=source.clearImages && port[1][4]>=3;
     Buffer *held=0,*lent=0;
@@ -117,12 +121,26 @@ static U play(Component *c,U port[][24]) {
             }
             if((err=give(c,back))) return err;
         }
+        U tag=0;
+        if(held) {
+            const Stamp stamp=stamps[held->timeLo&63];
+            if(stamp.time==held->timeLo) tag=stamp.tag;
+        }
         // A retained picture can be redrawn by Qt until its replacement arrives.
-        if(lent && (!motion.ready.get() || (held && motion.claim(Motion::Retained,Motion::Empty)))) {
+        const bool retained=lent && held && motion.claim(Motion::Retained,Motion::Empty);
+        if(lent && (retained || !motion.ready.get())) {
+            // Before OMX reuses the last frame of the old layout, let the
+            // renderer save it once for the fade, even if the phone moved first.
+            if(retained && motion.outputTag && motion.outputTag!=tag) {
+                motion.pack();
+                motion.frame={};
+                motion.ready.put(Motion::Fresh);
+            }
             if((err=give(c,lent))) return err;
             lent=0;
         }
         if(held && !lent && !motion.ready.get()) {
+            motion.outputTag=tag;
             if(!motion.publish(held,port[1][14],port[1][15],borrow)) return 131;
             if(motion.frame.y) lent=held;
             else if((err=give(c,held))) return err;
@@ -140,6 +158,7 @@ static U play(Component *c,U port[][24]) {
             if((U)(size_t)(unit+at)&3) memcpy(b->data,unit+at,n); else copyAligned(b->data,unit+at,n);
             at+=n;
             b->length=n; b->offset=b->ticks=0; b->timeLo=sent*16667u; b->timeHi=0;
+            stamps[b->timeLo&63]={b->timeLo,motion.inputTag};
             b->flags=at<size ? 0 : 0x10;
             if((err=c->submit(c,b))) return err;
             if(at==size) { at=0; unit=0; source.pop(); motion.sent.put(motion.sent.get()+1); if(!sent++) first=GetTickCount(); }

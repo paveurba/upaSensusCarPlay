@@ -1,7 +1,7 @@
 // src/wheel.h and src/present.h against a pretended radio, which calls its own CarPlay as the real one does.
 #include <ihu/ihu.h>
-namespace quiet { static volatile int wanted,named; static volatile unsigned turn; }
-namespace shared { static struct { unsigned allowed,window,opened,reloaded,seen,wantFull,letting; } room_, *area=&room_; static std::vector<unsigned> pressed; static void press(unsigned v) { pressed.push_back(v); } }
+namespace quiet { static volatile int wanted,named; static volatile unsigned turn,titles,source; static volatile bool calm,silent; }
+namespace shared { static struct { unsigned allowed,window,opened,reloaded,seen,wantFull,letting; } room_, *area=&room_; static std::vector<unsigned> pressed; static void press(unsigned v) { pressed.push_back(v); } static std::vector<unsigned> spoken; static void speak(unsigned v) { spoken.push_back(v); } }
 #include "../src/wheel.h"
 #include "../src/present.h"
 static unsigned events[0x40010]; static int locks,rings; static bool free_=true,events_;
@@ -28,7 +28,7 @@ static void name(unsigned i,const char *n) { auto *w=(WORD*)(list_+1)+(0x88+128*
 static unsigned *q=queue_+1;
 // The HMI: reads what was put there, as it does, and empties it
 static std::string hear() { std::string o; unsigned *e=events+1; auto text=[&] { const unsigned n=e[4+e[2]/4]; e[2]+=4; std::string s; for(unsigned i=0;i<n;i++) s+=(char)((WORD*)&e[4+e[2]/4])[i]; e[2]+=(n*2+3)/4*4; return s; }; auto word=[&] { const unsigned v=e[4+e[2]/4]; e[2]+=4; return v; };
-    assert(!locks && e[0]==0x40000); while(e[2]<e[1]) { const std::string who=text(),s=text(); assert(who==(s=="NotifyUpdateAppPaneAll" ? "FavouriteKey" : "DiPO"));  assert(!word()); const unsigned k=word(); assert(k==0 || k==1 || k==3); o+=(s=="notifyDimMediaInfoUpdate" ? "Dim" : s[0]=="U"[0] && s[6]=='F' ? "Fun" : s.substr(6,3))+(k==1 ? std::to_string(word()) : k==3 ? "="+text() : "")+" "; } assert(e[2]==e[1]); e[1]=e[2]=e[3]=0; return o; }
+    assert(!locks && e[0]==0x40000); while(e[2]<e[1]) { const std::string who=text(),s=text(); assert(who==(s=="NotifyUpdateAppPaneAll" ? "FavouriteKey" : s=="UpdateAudioSrcForNextSongEvent" ? "DIMChart" : "DiPO"));  assert(!word()); const unsigned k=word(); assert(k==0 || k==1 || k==3); o+=(s=="notifyDimMediaInfoUpdate" ? "Dim" : s=="UpdateAudioSrcForNextSongEvent" ? "Next" : s[0]=="U"[0] && s[6]=='F' ? "Fun" : s.substr(6,3))+(k==1 ? std::to_string(word()) : k==3 ? "="+text() : "")+" "; } assert(e[2]==e[1]); e[1]=e[2]=e[3]=0; return o; }
 static void look(int n=3) { while(n--) wheel::step(); }
 // A question with its values, then what is left of it. answer: -1 none
 static void ask(unsigned f,std::vector<unsigned> v,int answer=-1,bool seen=true) {
@@ -55,6 +55,9 @@ int main() {
     p.clear(); clock_+=5000; q[3]=1; q[2]=0; q[4]=2|7<<16; q[5]=0; q[6]=0; q[1]=12; look(1); assert(p==V({4})); q[4]=0x8004|7<<16; q[5]=9; q[1]=8; look(1); q[1]=0; look(1); clock_+=5000; q[4]=2|7<<16; q[5]=1; q[6]=0; look(1); assert(p==V({4,5})); q[6]=2; look(1); p.clear(); p.resize(3);
     // The beginning was missed; the assistant and anything unknown are not for us
     ask(2,{1,2}); assert(p.back()==5 && p.size()==4); ask(2,{5,0}); ask(2,{5,2}); ask(2,{9,0}); ask(2,{0,7}); assert(p.size()==4);
+    // The assistant: short is the car's own, held is Siri's, until it is let go; also when "held", or its end, was missed
+    { V &s=shared::spoken; assert(s.empty()); ask(2,{5,0}); clock_+=800; ask(2,{5,1}); assert(s==V({2})); clock_+=900; ask(2,{5,1}); assert(s==V({2})); ask(2,{5,2}); assert(s==V({2,3})); ask(2,{5,2}); assert(s.size()==2);
+      s.clear(); ask(2,{5,0}); clock_+=2000; ask(2,{5,2}); assert(s==V({2,3})); s.clear(); ask(2,{5,1}); ask(6,{},2); ask(2,{5,0}); assert(s==V({2,3})); clock_+=300; ask(2,{5,2}); clock_+=5000; ask(2,{5,2}); assert(s==V({2,3}) && p.size()==4); }
     // Chosen in the driver's list: play. Two times, with something in between
     ask(17,{}); assert(p.back()==1 && p.size()==5 && reopen::chosen); reopen::chosen=0; look(9); assert(p.size()==5); ask(6,{},2); ask(17,{}); assert(p.size()==6); ask(13,{}); assert(p.size()==6); assert(reopen::chosen && reopen::door); reopen::chosen=0;
     ask(0,{6}); assert(!reopen::door); ask(0,{3}); assert(reopen::door && p.size()==6); ask(0,{5}); assert(!reopen::door); ask(0,{3}); ask(6,{},2); assert(reopen::door); reopen::door=0;
@@ -75,6 +78,11 @@ int main() {
     tiles::step(true,false,false); assert(hear()=="Sou0 Med0 "); tiles::step(true,true,true); tiles::step(false,false,false); assert(hear()=="Sou1 Med1 Dim Sou0 Med4 Act1 "); tiles::step(false,false,false); assert(hear()=="");
     // DiPO.exe answers for a phone, and then no longer: each time the list of sources is made anew, once
     tiles::step(true,false,false); hear(); quiet::turn=quiet::turn+1; tiles::step(true,false,false); assert(hear()=="Sta Upd "); tiles::step(true,false,false); assert(hear()=="");
+    quiet::titles=quiet::titles+1; tiles::step(true,false,false); assert(hear()=="Dim "); tiles::step(true,false,false); assert(hear()=="");     // a new title
+    // The song stands under the map all the time: each title goes without the notice of a new song, but only while CarPlay is the source. Then the notice is there again
+    { const unsigned was=quiet::source; auto next=[] { quiet::titles=quiet::titles+1; tiles::step(true,true,true); return hear(); }; quiet::source=0x5d; quiet::calm=true; tiles::step(true,true,true); assert(hear()=="Sou1 Med1 Next67 Dim "); assert(next()=="Next67 Dim " && next()=="Next67 Dim ");
+      quiet::calm=false; tiles::step(true,true,true); assert(hear()=="Next65 "); assert(next()=="Dim "); quiet::calm=true; assert(next()=="Next67 Dim "); quiet::source=0x23; tiles::step(true,false,false); assert(hear()=="Sou0 Med0 "); quiet::titles=quiet::titles+1; tiles::step(true,false,false); assert(hear()=="Dim ");
+      quiet::calm=false; tiles::step(true,false,false); assert(hear()==""); quiet::source=was; }
     quiet::turn=quiet::turn+1; tiles::step(false,false,false); assert(hear()=="Sta Upd Sou0 Med4 Act1 "); tiles::step(false,false,false); assert(hear()=="");
     // CarPlay chosen in the driver's list. The window stays: nothing is opened, the tiles are told once more
     { using namespace reopen; auto run=[&](unsigned ms,int sign) { int n=0; for(unsigned i=0;i<ms;i+=100) { clock_+=100; if(sign) shared::area->window=clock_; n+=step(shared::area->window,sign==1); } return n; };

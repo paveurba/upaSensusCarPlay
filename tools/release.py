@@ -72,7 +72,7 @@ def make(repo, package, tool):
     built = built.decode('utf-16' if built[:2] in (b'\xff\xfe', b'\xfe\xff') else 'utf-8', 'replace')
     if name not in built:
         sys.exit(f'{package} is not {name}')
-    for action in (['add', repo, package, '--ihu', '3.2'], ['check', repo]):
+    for action in (['add', repo, package, '--ihu', '3.1,3.2'], ['check', repo]):
         subprocess.check_call([sys.executable, str(tool), *map(str, action)])
     if published(repo) != code:
         sys.exit(f'{repo} does not have version {code} now')

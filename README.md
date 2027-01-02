@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > **upaSensusCarPlay** is paveurba's copy of [klusekP/SensusCarPlay-Source](https://github.com/klusekP/SensusCarPlay-Source); nearly all of the work is klusekP's.
-> Version 1.2.0-upa is the original's 1.0.19-beta with [a few changes](#what-is-changed-in-this-copy).
+> Version 1.3.0-upa is the original's 1.0.21-beta with [a few changes](#what-is-changed-in-this-copy).
 >
 > To install it, in Homebrew (spappstore) on the head unit: **Repositories**, **Add repository**, type `paveurba/upaSensusCarPlay`.
 > The text below is the original's; its packages are in [klusekP/SensusCarPlay](https://github.com/klusekP/SensusCarPlay), the ones of this copy are here in `packages/`.
@@ -11,11 +11,11 @@
 
 | Change | What it does | Since |
 | --- | --- | --- |
-| **Driver display only** | A switch under **Settings > General**, off as shipped. The iPhone's map is on the driver display, and CarPlay stays off the centre screen until you tap **Show CarPlay here** in the app or choose **Apple CarPlay** on the driver display. The app has to stay open, as it plays the sound: leave it with the Home button. **New, not yet tried in a car.** | 1.2.0-upa |
+| **Driver display only** | Made here in 1.2.0-upa and now part of the original itself (klusekP/SensusCarPlay-Source#56). | 1.2.0-upa |
 | **A clearer report** | The report also names the kind of iPhone, or the name a wireless adapter gives itself, and their versions. | 1.1.1-upa |
 | **An own Homebrew repository** | Packages and `spappstore.json` are in this repository. The app's number is the original's, so it replaces the original on the head unit. | 1.1.0-upa |
 
-The notes for each version are in [README.homebrew.md](README.homebrew.md). Everything else is the original's 1.0.19-beta.
+The notes for each version are in [README.homebrew.md](README.homebrew.md). Everything else is the original's 1.0.21-beta, with the fixes merged after it.
 
 ## The original's README
 
@@ -70,7 +70,8 @@ repository is the source code. [How it works](docs/how-it-works.md) tells what w
 | Sound after the phone is connected again | works |
 | Start with the car | works in the car (1.0.6): see [boot.h](src/boot.h) |
 | Play, next and previous buttons of the car | work in the car, with 0.17.0 also while CarPlay is the source |
-| Other cars and IHU versions | not tried |
+| IHU 3.1 | reported working in three cars: [#27](https://github.com/klusekP/SensusCarPlay-Source/issues/27), [#57](https://github.com/klusekP/SensusCarPlay-Source/issues/57) and an XC90 of 2018 |
+| IHU 3.0 | not tried |
 
 Calls and the place of the map were confirmed in the car with 0.21.0. The Bluetooth part of the wireless test was tried up to 0.11.1.
 
@@ -80,7 +81,9 @@ Calls and the place of the map were confirmed in the car with 0.21.0. The Blueto
 2. Unlock the iPhone, plug it in with a cable and allow CarPlay.
 3. To end it, tap **Stop** and plug the iPhone in again: the car's own CarPlay is back. If not, restart the head unit.
 
-The gear at the top right, there while no iPhone is connected, opens the settings.
+Tap **SensusCarPlay** on the CarPlay Home screen to open **Settings**. From the live tile, the app opens on the full screen first.
+Use the car’s physical Home button to return to Sensus.
+Tap **Done** to return to CarPlay without disconnecting. With no iPhone connected, tap **Settings** at the top right.
 
 The tab **Test** shows how far the connection came. **Save to USB** writes the report (`odbiornik.txt`, Polish for "receiver") to a stick. **Clear data** deletes everything the app has
 stored, also the keys of paired phones.
@@ -96,6 +99,12 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 5. Only now plug the iPhone in again.
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
+
+### CarPlay theme
+
+Choose **Auto**, **Light** or **Dark** in **Settings → General → CarPlay theme**. Auto follows the car's day and night signal.
+A change has to last three seconds, so a short shadow should leave the screen alone. Light and Dark keep the same theme until you change it.
+Both displays get the same theme at connection and whenever it changes. The iPhone and the navigation app decide how to show it.
 
 ### Live CarPlay tile (experimental, off by default)
 
@@ -175,7 +184,7 @@ does the right thing with those, not that a car behaves like them.
 * **Voice apps** such as ChatGPT: see whether the change of 0.7.1 is enough.
 * **Wireless CarPlay.** Does the car's hotspot let the radio through to the phone, and the phone back to the radio, with the car's own SIM card?
 * **Start with the car.** Taking over an iPhone that was plugged in before.
-* **Steering wheel buttons:** see which of them the car hands to the app. The **reversing camera** and **night mode**.
+* **Steering wheel buttons:** see which of them the car hands to the app. The **reversing camera**.
 * **Other head units.** Tell us your IHU version and the checksum from the line "the radio's CarPlay is another one". Please do not upload files
   of the car.
 

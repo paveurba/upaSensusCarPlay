@@ -1,6 +1,6 @@
 #pragma once
-// iOS adds an icon of the car to the apps on its screen. In the radio's own CarPlay it leads back to the car's screens. Here it does what
-// the car's Home button does: the radio's screen with its four tiles closed comes, and CarPlay plays on behind it.
+// The dock can ask for the car's Home screen. CarPlay plays on behind it.
+// The SensusCarPlay icon instead opens the app's settings (session.h).
 // The radio's programs can tell the HMI of a button by its number, and 0 when it is let go (NotifyRmtCtlEvent in IPILib.dll). Which number
 // is which button stands in a table of the HMI's, in windows\initDB.dat; Home is called "cancel" there. The file is only read. If anything
 // in it is not as known, no button is pressed. The way was found by looking at how these programs behave; the code is our own.
@@ -10,7 +10,7 @@
 #include "reopen.h"
 namespace home {
 enum : unsigned { KeyTable=982201, Lines=400, Hold=80 };  // where the table of the buttons begins (IHU 3.2); at most so many; ms
-static volatile unsigned asked;                           // the icon was touched (session.h)
+static volatile unsigned asked;                           // Home was requested (session.h)
 static int (*button)(int);
 static DWORD (*seek)(HANDLE,LONG,LONG*,DWORD);
 static bool looked;
@@ -68,10 +68,10 @@ static void step(bool seen) {
     asked=0;
     if(!seen) return;                                     // the radio's screens are there already
     if(!looked) { looked=true; look(); }
-    if(!code) { ihu_log(L"[home] the car's icon was touched, but the Home button is not known"); return; }
+    if(!code) { ihu_log(L"[home] the Home button is not known"); return; }
     const int down=button((int)code);
     Sleep(Hold);
     const int up=button(0);
-    ihu_log(L"[home] the car's icon was touched, Home is pressed: %d %d (0 is good)",down,up);
+    ihu_log(L"[home] Home is pressed: %d %d (0 is good)",down,up);
 }
 }

@@ -5,6 +5,7 @@
 // The way was found by looking at how these programs behave; the code is our own.
 //   the memory, behind its size: +0 room, +4 written, +8 read, +c state, +10 the function's number (its lower half), then its values
 //   2: a button: 0 next, 1 previous, 2 play or pause, 5 the assistant; then 0 down, 1 held, 2 up
+//   The assistant's button is told in any case, also when the car's own voice control answers it: short for the car, held for Siri, as in the radio's own CarPlay
 //   0: what is on the screen: 3 the radio's own CarPlay, 6 something else, 0 the camera, 1 telematics, 4 nothing, 5 a message
 //   17: CarPlay was chosen in the list on the driver display.   13: its icon was touched
 // Afterwards a function without an answer leaves its question there with nothing "written"; an answer is always "written".
@@ -21,7 +22,7 @@ static volatile unsigned over;
 static unsigned lookAt,held=Nothing,heldAt,told,asks,screens,askedLast=Nothing;
 static Call last={Nothing,0,0};
 enum : int { Before=150 };                                // ahead of the ordinary threads (251)
-enum : unsigned { Tap=600 };                               // ms: an end that comes later belongs to a press whose beginning was missed
+enum : unsigned { Assistant=5, Long=750, Tap=600 };         // Long: the radio says "held" after 800 ms. ms of Tap: an end that comes later belongs to a press whose beginning was missed
 // The upper half of a question names the program that is asked. An answer has none, and may look like a button else.
 static Call read() { const unsigned f=queue[4]; return {f>>16 ? f&0xffff : 0xffffu,queue[5],queue[6]}; }
 static bool same(const Call &a,const Call &b) { return a.function==b.function && a.kind==b.kind && a.press==b.press; }
@@ -54,11 +55,21 @@ static void find() {
     last=read();                         // what was asked before we came is not for us
     ihu_log(L"[wheel] what the radio tells its own CarPlay can be read along, number %d",found);
 }
+static unsigned talkAt; static bool talking;
+// Held: Siri listens, until it is let go. Should "held" have been missed, the length tells
+static void assistant(unsigned press) {
+    const unsigned t=GetTickCount();
+    if(press==0) { if(talking) shared::speak(3); talking=false; talkAt=t|1; return; }
+    if(!talking && (press==1 || (talkAt && t-talkAt>=Long && t-talkAt<20000))) { talking=true; shared::speak(2); }
+    if(press==2) { if(talking) shared::speak(3); talking=false; talkAt=0; }
+}
 static void button(unsigned kind,unsigned press) {
     // 3 play or pause, 4 next, 5 previous, as shared::press has them
     const unsigned key=kind==0 ? 4 : kind==1 ? 5 : kind==2 ? 3 : 0;
     if(told++<100) ihu_log(L"[wheel] button %u, %s",kind,press==0 ? L"down" : press==1 ? L"held" : L"up");
-    if(!key || press>2) return;
+    if(press>2) return;
+    if(kind==Assistant) { assistant(press); return; }
+    if(!key) return;
     const unsigned t=GetTickCount();
     // The end of the press that was told already? While it is held that is said again and again.
     const bool same=held==kind && t-heldAt<Tap;
@@ -111,7 +122,7 @@ static DWORD run(void*) {
         if(also) also(quiet::wanted!=0);
         // Without a phone there is nobody to tell; what is asked then is passed over.
         if(quiet::wanted) { step(); Sleep(1); }
-        else { if(queue) last=read(); if(last.function!=Key) last.kind=last.press=0; held=Nothing; Sleep(100); }
+        else { if(queue) last=read(); if(last.function!=Key) last.kind=last.press=0; held=Nothing; talking=false; talkAt=0; Sleep(100); }
     }
     return 0;
 }

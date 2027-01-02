@@ -13,7 +13,7 @@ class Queue {
 public:
     enum : unsigned { Magic=0x11435612, Capacity=0x200000, Header=0x18, Total=Capacity+Header };
     enum Result { Wait, Ready };
-    unsigned lost=0;
+    unsigned lost=0,tag=0;
     void attach(const void *memory) {
         head=(const unsigned*)memory;
         ring=(const unsigned char*)memory+Header;
@@ -43,6 +43,7 @@ public:
             return Wait;
         }
         if(state<0) { ++lost; resync(); return Wait; }
+        tag=word(cursor+4); // configuration of this picture (shared.h)
         copy(out,(cursor+16)%Capacity,n);
         // The writer came round while this was being copied.
         unsigned again=0;

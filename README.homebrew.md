@@ -4,6 +4,18 @@ A fork of [SensusCarPlay](https://github.com/klusekP/SensusCarPlay-Source) by kl
 
 Based on SensusCarPlay by klusekP and LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+## 1.3.0-upa • SensusCarPlay 1.0.21 inside
+
+- Brings in everything from SensusCarPlay up to 1.0.21-beta and the fixes after it. **Driver display only** from 1.2.0-upa is now part of SensusCarPlay itself and works as before.
+- **CarPlay follows the car's day and night:** **Settings > General > CarPlay theme** (Auto, Light, Dark). The driver display's map follows the same theme.
+- **Smooth change** between the open tile and the whole screen.
+- **The SensusCarPlay icon on the CarPlay screen opens the app's settings**; the three-finger shortcut is gone. For the car's own screen, use the car's Home button.
+- **The song on the driver display:** title, artist and cover where the radio shows its music, and **Settings > Driver display > Song under the map** (On change, Always, Off). **Siri** with the voice button on the wheel: hold it for Siri, press briefly for the car's own voice control.
+- **Navigation prompts** stay on their own output while music plays, and the car's volume comes back after them. The sound falls back to another output if one fails.
+- **A cable that is plugged in again** reconnects more reliably: quick retries for 30 seconds, then slower ones.
+- Support for one more version of the car's CarPlay program (DiPO checksum 0f5d5c05), and Homebrew also offers the app for **IHU 3.1**, as SensusCarPlay does.
+- Thanks to klusekP and the SensusCarPlay contributors.
+
 ## 1.2.0-upa • Driver display only
 
 - **New setting: Settings > General > Driver display only.** The iPhone's map is on the driver display, and CarPlay stays off the centre screen until you ask for it. It is off as shipped, and **Clear data** leaves it alone.
@@ -41,6 +53,22 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 5. Only now plug the iPhone in again.
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
+
+## 1.0.21-beta • Light and dark, smooth changes of size
+
+- **CarPlay follows the car's day and night:** new under **Settings > General > CarPlay theme**. **Auto**, the default, changes between light and dark together with the car; a short shadow changes nothing. **Light** and **Dark** keep one of them. For Auto, set the appearance of CarPlay on the iPhone to Automatic.
+- **Smooth change between the open tile and the whole screen:** the picture grows, shrinks and fades over instead of jumping.
+- **The SensusCarPlay icon on the CarPlay screen opens the app's settings**, and CarPlay plays on behind them. Until now it led to the car's own screen; for that, use the car's Home button or the one in the CarPlay dock.
+- **IHU 3.1:** Homebrew now offers the app for these radios as well, after reports from three cars.
+- Thanks to Egor Blinov ([escaton](https://github.com/escaton)) for the theme, the smooth changes and the settings icon, to Roland Wunderlich ([rolandwunderlich](https://github.com/rolandwunderlich)) for IHU 3.1, and to [Prada369](https://github.com/Prada369) for the notes on how the car's own CarPlay starts!
+
+## 1.0.20-beta • The song on the driver display
+
+- **Title, artist, album and cover of what the iPhone plays** are now passed on to the driver display, to the place where the radio shows its own music. To see them there, turn off the map on the driver display in the car's settings.
+- The app has the radio's own CarPlay ask the iPhone for them. This works only with the version of the car's CarPlay program that the app knows; with any other nothing changes.
+- **Song under the map:** new under **Settings > Driver display**. **On change**, the default: only the car's own short notice of a new song. **Always**: the title and artist stay under the map with a small cover on the left, where the car's own navigation shows "Position" and the street. The car's own notice of a new song does not appear then, and the place keeps its size. When you choose another setting, "Position" is back within a few seconds. **Off**: no songs on the driver display at all, also not with its map turned off. While the car's navigation gives directions, they are shown as usual.
+- **Siri with the voice button on the steering wheel:** hold it to talk to Siri, press it briefly for the car's own voice control.
+- Thanks to [josepho-dd](https://github.com/josepho-dd) for the comparison with the factory CarPlay!
 
 ## 1.0.19-beta • Your map on the driver display
 

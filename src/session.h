@@ -188,7 +188,7 @@ static Node *area(unsigned x,unsigned y,unsigned wide,unsigned high) {
     return a;
 }
 static bool offerTile;
-static void display(Node *to,bool map) {
+static void display(Node *to,bool map,unsigned dark) {
     Node *d=w.add(to,w.dict());
     const bool multiple=offerTile && !map;
     const unsigned wide=map?cluster::width():multiple?(unsigned)shared::Canvas:Width,high=map?cluster::of(480):Height;
@@ -199,7 +199,7 @@ static void display(Node *to,bool map) {
     w.set(d,"features",10u); w.set(d,"primaryInputDevice",1u);
     w.set(d,"cornerMasks",w.truth(false)); Node *adjacent=w.set(d,"adjacentViewAreas",w.array());
     if(multiple) w.add(adjacent,w.number(1));
-    w.set(d,"uiAppearanceMode",0u); w.set(d,"uiAppearanceSetting",0u); w.set(d,"mapAppearanceMode",0u); w.set(d,"mapAppearanceSetting",0u);
+    w.set(d,"uiAppearanceMode",dark); w.set(d,"uiAppearanceSetting",0u); w.set(d,"mapAppearanceMode",dark); w.set(d,"mapAppearanceSetting",0u);
     // On the driver display the gauges leave 464 x 380 of the surface free, from line 34 (dim.h). The directions
     // begin 8 lines lower, or they would touch the upper edge of the map.
     Node *areas=w.set(d,"viewAreas",w.array());
@@ -237,7 +237,8 @@ static unsigned info() {
     w.set(r,"sourceVersion",Version); w.set(r,"features",w.number(Features)); w.set(r,"statusFlags",4u);
     w.set(r,"model",Name); w.set(r,"manufacturer",Name); w.set(r,"deviceID",macText);
     w.add(w.set(r,"bluetoothIDs",w.array()),w.text(macText));
-    w.set(r,"name",Name); w.set(r,"nightMode",w.truth(false)); w.set(r,"rightHandDrive",w.truth(false));
+    const bool dark=shared::theme()==shared::Dark;
+    w.set(r,"name",Name); w.set(r,"nightMode",w.truth(dark)); w.set(r,"rightHandDrive",w.truth(false));
     w.set(r,"keepAliveLowPower",w.truth(true)); w.set(r,"keepAliveSendStatsAsBody",w.truth(false));
     Node *m=w.set(r,"modes",w.dict());
     Node *a=w.set(m,"resources",w.array());
@@ -263,10 +264,10 @@ static unsigned info() {
     a=w.set(r,"extendedFeatures",w.array());
     w.add(a,w.text("vocoderInfo")); w.add(a,w.text("enhancedRequestCarUI"));
     a=w.set(r,"displays",w.array());
-    display(a,false); display(a,true);
+    display(a,false,dark); display(a,true,dark);
     a=w.set(r,"hidDevices",w.array());
     device(a,"2a2a2a2a","Touchscreen",offerTile ? WideTouch : Touch,sizeof Touch); device(a,"2a2a2a2c","Media",Media,sizeof Media);
-    // The car's icon among the apps on the phone's screen. A touch on it comes as "requestUI" (home.h)
+    // The SensusCarPlay icon sends requestUI without a URL.
     w.set(r,"oemIconVisible",w.truth(true)); w.set(r,"oemIconLabel",Name);
     a=w.add(w.set(r,"oemIcons",w.array()),w.dict());
     w.set(a,"imageData",w.data(CarIcon,sizeof CarIcon)); w.set(a,"widthPixels",120u); w.set(a,"heightPixels",120u); w.set(a,"prerendered",w.truth(true));
@@ -274,7 +275,7 @@ static unsigned info() {
 }
 // ---- the lines
 static volatile unsigned letGo;                           // the phone has said disableBluetooth
-static volatile unsigned carWanted;                       // the car's icon on the phone's screen was touched
+static volatile unsigned carWanted;                       // the dock or a car URL asks for Home
 struct Request { const char *method,*path; unsigned methodSize,pathSize,cseq,cseqSize,type; const char *cseqText; const u8 *body; unsigned size; };
 static bool begins(const char *s,unsigned n,const char *with) { const unsigned k=plist::length(with); return n>=k && !memcmp(s,with,k); }
 static bool ends(const char *s,unsigned n,const char *with) { const unsigned k=plist::length(with); return n>=k && !memcmp(s+n-k,with,k); }
@@ -333,7 +334,7 @@ static bool answer(S to,pairing::Cipher &c,const Request &r,unsigned code,const 
     t.add("Content-Length: "); t.add(n); t.add("\r\n\r\n");
     return send(to,c,t,body,n);
 }
-static struct { S line; pairing::Cipher c; u8 box[32768],plain[65536]; unsigned n,pn,cseq; u8 shared[32]; bool wanted,stuck; } events;     // stuck: the phone does not read any more
+static struct { S line; pairing::Cipher c; u8 box[32768],plain[65536]; unsigned n,pn,cseq,theme; u8 shared[32]; bool wanted,stuck; } events;     // stuck: the phone does not read any more
 static void endEvents() { sock::close(events.line); events.line=None; events.n=events.pn=0; events.c.on=false; events.wanted=events.stuck=false; }
 // On the events socket an iPhone may omit CSeq. Count every POST, including
 // HID and key frames. Keep timed-out slots for late replies. If the queue fills,
@@ -372,6 +373,27 @@ static bool command(const char *type,Node *params) {
     Node *r=w.dict();
     w.set(r,"type",type); w.set(r,"params",params);
     return postEvent(r);
+}
+// LIVI uses setNightMode for the main map. The driver display has separate UI and map commands.
+static bool appearance(const char *type,const char *id,bool dark) {
+    w.clear();
+    Node *p=w.dict();
+    w.set(p,"uuid",id); w.set(p,"appearanceMode",dark ? 1u : 0u); w.set(p,"appearanceSetting",0u);
+    return command(type,p);
+}
+static void updateTheme() {
+    const unsigned mode=shared::theme();
+    if(!mode || mode==events.theme || events.stuck) return;
+    events.theme=mode;                                    // one attempt per change on this connection
+    const bool dark=mode==shared::Dark;
+    w.clear();
+    Node *p=w.dict();
+    w.set(p,"nightMode",w.truth(dark));
+    if(!command("setNightMode",p)) { ihu_log(L"[theme] setNightMode send failed"); return; }
+    if(!appearance("uiAppearanceUpdate",MainId,dark)) { ihu_log(L"[theme] centre UI send failed"); return; }
+    if(!appearance("uiAppearanceUpdate",MapId,dark)) { ihu_log(L"[theme] driver UI send failed"); return; }
+    if(!appearance("mapAppearanceUpdate",MapId,dark)) { ihu_log(L"[theme] driver map send failed"); return; }
+    ihu_log(L"[theme] %s on both displays, CSeq %u to %u",dark ? L"dark" : L"light",events.cseq-3,events.cseq);
 }
 static bool wholePicture(const char *id) { w.clear(); Node *p=w.dict(); w.set(p,"uuid",id); return command("forceKeyFrame",p); }
 static bool hid(const char *id,const u8 *report,unsigned size) {
@@ -440,6 +462,17 @@ static void buttons() {
         ihu_log(L"[events] button %u for the phone: %u %u",k,down,up);
     }
 }
+// The voice button, as the radio's own CarPlay sends it: Siri listens from the first to the second
+static unsigned talksDone;
+static void talks() {
+    const unsigned to=__atomic_load_n(&shared::talks,__ATOMIC_ACQUIRE);
+    if(to-talksDone>8) talksDone=to-8;
+    while(talksDone!=to) {
+        const unsigned v=shared::talk[talksDone++%8];
+        w.clear(); Node *p=w.dict(); w.set(p,"siriAction",v);
+        ihu_log(L"[events] Siri, %s: %u",v==2 ? L"the button is held" : L"let go",(unsigned)command("requestSiri",p));
+    }
+}
 static void fingers() {
     const unsigned to=__atomic_load_n(&shared::area->fingers,__ATOMIC_ACQUIRE);
     if(to-fingersDone>64) fingersDone=to-64;
@@ -462,13 +495,14 @@ static void askMap() {
 }
 // One step. The phone hands it to the app that draws the map, and does not say what became of it
 static bool zoomMap(bool out) { w.clear(); Node *p=w.dict(); w.set(p,"uuid",MapId); w.set(p,"zoomDirection",out ? 1u : 0u); return command("changeMapZoomLevel",p); }
-// A dock press asks the radio to move. Only an actual change of layout, by the radio or
-// after that press, tells the phone to resize. Never treat the collapsed title as a tile.
+// A dock press gives us the destination before the radio starts moving.
+// For a swipe we still wait for the final layout.
 static struct {
-    unsigned pending,seq,sent,geometry;
+    unsigned pending,seq,sent,geometry,early,started;
     void reset(unsigned place=shared::Hidden) {
-        pending=0;
-        __atomic_store_n(&shared::area->expand,0u,__ATOMIC_RELEASE);
+        pending=early=0;
+        if(!place) shared::configuration(0);
+        __atomic_store_n(&shared::area->viewRequest,0u,__ATOMIC_RELEASE);
         __atomic_store_n(&shared::area->confirmed,place,__ATOMIC_RELEASE);
     }
     void request(const plist::Reader &p,Ref params) {
@@ -476,8 +510,12 @@ static struct {
         auto &a=*shared::area;
         if(!status->now || pending || !a.confirmed || __atomic_load_n(&a.place,__ATOMIC_ACQUIRE)!=a.confirmed ||
            !p.is(p.get(params,"uuid"),MainId) || !p.number(p.get(params,"viewAreaIndex"),index)) return;
-        if(index==0 && a.confirmed==shared::Tile) __atomic_store_n(&a.expand,1u,__ATOMIC_RELEASE);
-        if(index==1 && a.confirmed==shared::Whole) carWanted=1; // same Home path as the car icon
+        if(index==0 && a.confirmed==shared::Tile) __atomic_store_n(&a.viewRequest,shared::Expand,__ATOMIC_RELEASE);
+        else if(index==1 && a.confirmed==shared::Whole) carWanted=1;
+        else return;
+        if(events.line!=None && screen[0].wanted && screen[0].line!=None && screen[0].count) {
+            early=(unsigned)index+1; started=GetTickCount();
+        }
     }
     void ask(unsigned place,unsigned now) {
         // A gesture begun on the old surface cannot continue on the new one.
@@ -485,13 +523,19 @@ static struct {
         w.clear();
         Node *p=w.dict();
         w.set(p,"uuid",MainId); w.set(p,"viewAreaIndex",place-1);
-        w.set(p,"animationDurationMillis",10u);           // the radio has already moved
+        w.set(p,"animationDurationMillis",10u);
         w.add(w.set(p,"adjacentViewAreas",w.array()),w.number(2-place));
         if(!command("updateViewArea",p)) { ihu_log(L"[view] send failed"); reset(shared::Unknown); return; }
         pending=place; seq=events.cseq; sent=now; geometry=0;
         ihu_log(L"[view] asked for area %u CSeq %u queue %u",place-1,seq,replies.n);
     }
     void accept() {
+        // A fast reply must not clear the dock request before the window sees it.
+        if(early) {
+            __atomic_store_n(&shared::area->confirmed,pending,__ATOMIC_RELEASE);
+            pending=0;
+            return;
+        }
         // A recovery request ends dynamic resizing even when successful.
         reset(shared::area->confirmed==shared::Unknown ? shared::Hidden : pending);
     }
@@ -499,6 +543,16 @@ static struct {
         if(events.line==None || !status->now) return;
         const unsigned now=GetTickCount();
         const unsigned confirmed=shared::area->confirmed;
+        const unsigned place=__atomic_load_n(&shared::area->place,__ATOMIC_ACQUIRE);
+        if(early && place==early) early=0;
+        if(early && now-started>=1500) {
+            // The move was cancelled or lost. Return to the actual area.
+            ihu_log(L"[view] radio did not reach area %u",early-1);
+            early=0;
+            // The app icon may have requested Settings in the meantime.
+            unsigned request=shared::Expand;
+            __atomic_compare_exchange_n(&shared::area->viewRequest,&request,0u,false,__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE);
+        }
         if(pending) {
             if(now-sent<2500) return;
             if(geometry==pending) {
@@ -512,10 +566,10 @@ static struct {
             return;
         }
         if(!confirmed || confirmed==shared::Unknown) return;
-        const unsigned place=__atomic_load_n(&shared::area->place,__ATOMIC_ACQUIRE);
-        if(!place || place>shared::Tile || place==confirmed) return;
+        const unsigned target=early ? early : place;
+        if(!target || target>shared::Tile || target==confirmed) return;
         if(!screen[0].wanted || screen[0].line==None || !screen[0].count) return;
-        ask(place,now);
+        ask(target,now);
     }
     void reply(const Request &r) {
         if(!offerTile) return;
@@ -540,6 +594,9 @@ static struct {
         if(matched!=seq) return;
         ihu_log(L"[view] area %u accepted: %u",pending-1,code==200);
         if(code==200) accept();
+        // A refusal before the move leaves the usual layout notification
+        // in charge. If the radio has already moved, do not send it twice.
+        else if(early && __atomic_load_n(&shared::area->place,__ATOMIC_ACQUIRE)!=early) early=pending=0;
         else reset(pending==shared::Tile ? shared::Hidden : shared::Unknown);
     }
 } resize;
@@ -554,7 +611,7 @@ static void viewConfig(const u8 *header) {
     static Rect last;
     if(!valid) {
         if(resize.pending) ihu_log(L"[view] VideoConfig invalid rectangle for CSeq %u",resize.seq);
-        resize.geometry=0; return;
+        resize.geometry=0; shared::configuration(0); return;
     }
     if(!screen[0].count || memcmp(&last,&r,sizeof r) || resize.pending) {
         ihu_log(L"[view] VideoConfig canvas %u x %u origin %u,%u area %u x %u pending CSeq %u",
@@ -567,6 +624,7 @@ static void viewConfig(const u8 *header) {
         if(r.w==shared::Canvas && r.h>shared::TileHeight-2.f && r.h<shared::TileHeight+2.f) resize.geometry=shared::Tile;      // a line more or less: the phone made 481 of 480 (logi64)
         if(r.w==shared::MainWidth && r.h==shared::MainHeight) resize.geometry=shared::Whole;
     }
+    shared::configuration(resize.geometry);
     if(!resize.pending && shared::area->confirmed==shared::Unknown && resize.geometry==shared::Whole) {
         ihu_log(L"[view] full area restored by VideoConfig");
         resize.reset();
@@ -648,6 +706,7 @@ static void endSession() {
     status->now=0;
     screen[0].end(); screen[1].end(); endEvents();
     for(Sounds &s:sounds) s.end();
+    if(shared::area) __atomic_store_n(&shared::area->duck,0u,__ATOMIC_RELEASE);
     status->soundKind=0;
     clock_.phone=Address{}; mapAsked=mapTries=0; cluster::restart();
     contact[0]={}; contact[1]={}; twoLogged=false;        // a finger that was down when the phone went would be down for the next one
@@ -770,7 +829,11 @@ bool Line::handle(const Request &r) {
             const unsigned type=p.small(p.get(p.item(streams,i),"type"));
             ihu_log(L"[session] the phone ends stream %u",type);
             if(type==110 || type==111) screen[type-110].end();
-            else if(type==100 || type==101) { sounds[type-100].end(); if(type==100) status->soundKind=0; }
+            else if(type==100 || type==101) {
+                sounds[type-100].end();
+                if(type==100) status->soundKind=0;
+                else __atomic_store_n(&shared::area->duck,0u,__ATOMIC_RELEASE);
+            }
         }
         if(!streams.at && owner==this) { endSession(); ++status->ended; }
         return answer(line,c,r,200,0,0,0);
@@ -831,13 +894,18 @@ bool Line::handle(const Request &r) {
             __atomic_store_n(&shared::area->duck,(unsigned)GetTickCount()|1,__ATOMIC_RELEASE);
             ihu_log(L"[control]   by %d dB (1: not said) within %u ms",shared::area->duckTo,shared::area->duckMs);
         }
-        if(plist::length(t)==11 && !memcmp(t,"unduckAudio",11)) shared::area->duck=0;
+        if(plist::length(t)==11 && !memcmp(t,"unduckAudio",11))
+            __atomic_store_n(&shared::area->duck,0u,__ATOMIC_RELEASE);
         if(owner==this && p.is(p.get(p.root(),"type"),"requestViewArea")) resize.request(p,p.get(p.root(),"params"));
-        if(plist::length(t)==9 && !memcmp(t,"requestUI",9)) {                      // home.h
-            char url[16]={}; p.text(p.get(p.get(p.root(),"params"),"url"),url,sizeof url);
-            const bool video=begins(url,plist::length(url),"videoplayback");
-            ihu_log(L"[control]   for %s",video ? L"a video" : url[0] ? L"an address of the car's" : L"the car's screens");
-            if(!video) carWanted=1;
+        if(owner==this && status->now && p.is(p.get(p.root(),"type"),"requestUI")) {
+            const Ref address=p.get(p.get(p.root(),"params"),"url");
+            if(!address.at || p.is(address,"")) {
+                ihu_log(L"[control] SensusCarPlay icon: open settings");
+                __atomic_store_n(&shared::area->viewRequest,shared::OpenSettings,__ATOMIC_RELEASE);
+            } else {
+                char url[16]={};
+                if(p.text(address,url,sizeof url) && !begins(url,plist::length(url),"videoplayback")) carWanted=1;
+            }
         }
         if(plist::length(t)==16 && !memcmp(t,"disableBluetooth",16)) {               // release.h
             letGo=1;
@@ -893,14 +961,16 @@ static void step(unsigned ms) {
         default: ihu_log(L"[map] a step %s: %u",what==2 ? L"nearer" : L"further away",zoomMap(what==3));
     }
     if(events.line!=None && status->now) {
-        if(resize.pending || shared::area->confirmed==shared::Unknown) fingersDone=shared::area->fingers;
+        if(resize.pending || resize.early || shared::area->confirmed==shared::Unknown) fingersDone=shared::area->fingers;
         else fingers();
+        talks();
         buttons();
+        updateTheme();
         owner_();
         sounds[0].speak(door[Sound]);
         unsigned *want[2]={&shared::area->wantMain,&wantMap};
         for(unsigned i=0;i<2;i++) if(screen[i].line!=None && *want[i] && t-keyAt[i]>1000) { *want[i]=0; keyAt[i]=t; wholePicture(i?MapId:MainId); }
-    } else { if(resize.pending) resize.reset(shared::Unknown); fingersDone=shared::area->fingers; keysDone=shared::area->keys; takenSeen=shared::area->taken; returnedSeen=shared::area->returned; sound_=Theirs; }
+    } else { if(resize.pending || resize.early) resize.reset(shared::Unknown); fingersDone=shared::area->fingers; keysDone=shared::area->keys; talksDone=shared::talks; takenSeen=shared::area->taken; returnedSeen=shared::area->returned; sound_=Theirs; }
     // A cable that is pulled out says nothing. The phone answers for the clock every second.
     if(owner && (events.stuck || t-heard>5000)) { ihu_log(L"[session] the phone %s",events.stuck ? L"does not read any more" : L"is silent"); owner->end(); }
     for(Line &l:lines) if(l.line!=None && &l!=owner && t-l.heardAt>30000) { ihu_log(L"[control] an idle line is closed"); l.end(); }
@@ -935,7 +1005,7 @@ static void step(unsigned ms) {
             if(l) { l->line=s; l->from=from; l->heardAt=GetTickCount(); } else sock::close(s);
         } else if(i==Events) {
             if(!events.wanted || events.line!=None) { sock::close(s); continue; }
-            events.line=s; events.n=events.pn=events.cseq=0; replies.clear();
+            events.line=s; events.n=events.pn=events.cseq=events.theme=0; replies.clear();
             events.c.begin(events.shared,"Events-Salt","Events-Read-Encryption-Key","Events-Write-Encryption-Key");
             status->events=1;
             ihu_log(L"[events] open");

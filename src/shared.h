@@ -22,6 +22,9 @@ static inline MainVideo mainVideo(unsigned place,unsigned confirmed) {
     if(place==Tile) return {confirmed==Whole || confirmed==Tile,confirmed==Tile};
     return {false,false};
 }
+// One request from the phone to the window. The dock expands the tile, the app icon opens Settings.
+enum : unsigned { Expand=1, OpenSettings=2 };
+enum : unsigned { Light=1, Dark=2 };
 struct Area {
     enum : unsigned { MicSize=1u<<14 };
     unsigned queue[6]; unsigned char ring[projection::Queue::Capacity];      // as queue.h reads it
@@ -45,13 +48,22 @@ struct Area {
     // on: the app wants it without a cable. The rest is what the phone is told of the receiver; known: it is there
     struct { unsigned on,known,port; char id[40],mac[18]; unsigned char number[6]; } air;
     unsigned across;                                     // how much of the width of its picture the phone uses, 0: not said (session.h)
-    unsigned place,confirmed,expand;                     // expand: the phone asks the app for the whole screen
+    unsigned place,confirmed,viewRequest;
     unsigned micMode;                                     // the microphone is set up for a call (voice.h); to be undone
     unsigned allowed;                                     // CarPlay was asked for on the centre screen, also with "Driver display only" (only.h)
     unsigned borrowed;                                    // for which kind of sound the radio holds its own back (lent.h); to be given back
     unsigned micRate,micIn,micOut; short mic[MicSize];   // micRate: 0, the phone does not listen
+    unsigned theme;                                      // app -> receiver: 0 before startup, 1 light, 2 dark
 };
 static Area *area;
+// Use a spare queue word and the unused time field of each picture. Low
+// bits identify the layout, higher bits distinguish a quick round trip.
+static inline unsigned tag() { return area ? __atomic_load_n(&area->queue[5],__ATOMIC_ACQUIRE) : 0; }
+static inline void configuration(unsigned shape) {
+    unsigned old=tag();
+    if((old&3)!=shape) __atomic_store_n(&area->queue[5],((old&~3u)+4)|shape,__ATOMIC_RELEASE);
+}
+static inline unsigned theme() { return __atomic_load_n(&area->theme,__ATOMIC_ACQUIRE); }
 #ifndef TEST
 static bool open() {
     if(area) return true;
@@ -59,7 +71,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea30upa1");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea32");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;
@@ -87,7 +99,7 @@ static bool put(const void *data,unsigned n) {
     if(n<5 || n>most/4) return false;
     unsigned at=area->queue[1]%most;
     auto word=[&](unsigned v) { *(Word*)(area->ring+at)=v; at+=4; if(at==most) at=0; };
-    word(8); word(0); word(0); word(n);
+    word(8); word(tag()); word(0); word(n);
     const Word *from=(const Word*)data;
     for(unsigned i=0;i<words;i++) word(from[i]);
     __atomic_store_n(&area->queue[1],at,__ATOMIC_RELEASE);
@@ -99,6 +111,9 @@ static void press(unsigned v) {
     area->key[n%8]=v;
     __atomic_store_n(&area->keys,n+1,__ATOMIC_RELEASE);
 }
+// The voice button on the wheel, within the receiver only: 2 held, 3 let go, as the phone counts them (session.h)
+static volatile unsigned talks,talk[8];
+static void speak(unsigned v) { const unsigned n=talks; talk[n%8]=v; __atomic_store_n(&talks,n+1,__ATOMIC_RELEASE); }
 static void touch(unsigned v) {
     const unsigned n=area->fingers;
     area->finger[n%64]=v;

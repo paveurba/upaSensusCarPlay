@@ -1,4 +1,5 @@
 import QtQuick 2.0
+import "actions.js" as Action
 
 Item {
     id: root
@@ -17,7 +18,7 @@ Item {
     property int videoY: 0
     // The radio keeps the touches in the upper part of the open tile (banner), but its own titles are only 66 high. Ours is too, and
     // what is below it begins 6 lines later: so much higher than the part that can be touched. Buttons stay in that part.
-    property string version: "1.2.0 upa"
+    property string version: "1.3.0 upa"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -118,17 +119,25 @@ Item {
     property int mapEta: 1
     property int mapSize: 0
     property int mapZoom: 5
+    property int mapSong: 0
     // The driver display only (only.h): 1 it is chosen; held: CarPlay is kept off this screen now
     property int mapOnly: 0
     property int held: 0
     property bool aside: !!held && !!now && running===1 && !mainError
+    property int theme: 0                                 // CarPlay: auto, light, dark
     property int autoStart: 0
     property int oldMusic: 0                             // music goes the way it did before 1.0.7
     property int autoFailed: 0                           // 1 it could not be changed, 2 it went off by itself
     property bool big: !!full || !nativeHost
     property int page: 0                                 // 0 the first screen, 1 settings, 2 test, 3 driver display
     property bool settings: big && page>0
-    onNowChanged: if(now) page=0                         // when the phone has gone, the first screen is there again
+    onSettingsChanged: {
+        if(settings) finger.lift()
+        root.probe(settings ? Action.ShowSettings : Action.HideSettings)
+    }
+    onNowChanged: page=0
+    onFullChanged: if(!full && now) page=0
+    onActivePaneChanged: if(!activePane && now) page=0
     property string words: libraries && running!==1 && blue!==1 ? libraryGuide : blue ? blueGuide : guide
     // Keep graphics static and use the system font on the head unit.
     property color surface: "#1c1c1e"
@@ -243,7 +252,7 @@ Item {
                 width: parent.width-128; height: 96; radius: 48
                 color: showTap.pressed ? "#0055b7" : "#076bdf"
                 Text { anchors.centerIn: parent; font.pixelSize: 32; font.bold: true; color: "white"; text: "Show CarPlay here" }
-                MouseArea { id: showTap; anchors.fill: parent; onClicked: root.probe(15) }
+                MouseArea { id: showTap; anchors.fill: parent; onClicked: root.probe(Action.ShowCarPlay) }
             }
             Rectangle {
                 id: connectButton; objectName: "connect"
@@ -259,7 +268,7 @@ Item {
                 MouseArea {
                     id: start
                     anchors.fill: parent; enabled: canConnect
-                    onClicked: { libraries=0; root.probe(running===1 ? 3 : 1) }
+                    onClicked: { libraries=0; root.probe(running===1 ? Action.Stop : Action.Connect) }
                 }
             }
             Row {
@@ -294,97 +303,110 @@ Item {
                 }
             }
         }
-        Item {
+        Column {
             visible: big && page===1
-            x: 32; y: 212; width: parent.width-64; height: parent.height-212
+            x: 32; y: 194; width: parent.width-64; spacing: 12
             Rectangle {
-                width: parent.width; height: 100; radius: 24; color: surface
-                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 28; color: "white"; text: "Start with the car" }
+                id: themeRow
+                width: parent.width; height: 104; radius: 22; color: surface
+                enabled: libraries!==1 && exported!==4; opacity: enabled ? 1 : 0.5
+                Text { x: 22; y: 7; font.pixelSize: 24; color: "white"; text: "CarPlay theme" }
+                Text { anchors.right: parent.right; anchors.rightMargin: 22; y: 10; font.pixelSize: 20; color: secondary; text: "Auto follows the car" }
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        objectName: "theme"+index
+                        width: (themeRow.width-36)/3; height: 54; radius: 16
+                        x: 10+index*(width+8); y: 42
+                        color: theme===index ? "#076bdf" : themeTap.pressed ? "#39393d" : "#2c2c30"
+                        Text { anchors.centerIn: parent; font.pixelSize: 23; font.bold: theme===index; color: "white"; text: ["Auto","Light","Dark"][index] }
+                        MouseArea { id: themeTap; anchors.fill: parent; onClicked: root.probe([Action.ThemeAuto,Action.ThemeLight,Action.ThemeDark][index]) }
+                    }
+                }
+            }
+            Rectangle {
+                objectName: "onlySwitch"
+                width: parent.width; height: 80; radius: 22; color: surface
+                enabled: libraries!==1; opacity: enabled ? 1 : 0.5
+                Text { x: 22; y: 10; font.pixelSize: 24; color: "white"; text: "Driver display only" }
+                Text { x: 22; y: 45; font.pixelSize: 19; color: secondary; text: "CarPlay stays off this screen until you ask for it" }
                 Rectangle {
-                    objectName: "switch"
-                    anchors.right: parent.right; anchors.rightMargin: 24; y: 22; width: 98; height: 56; radius: 28
-                    color: autoStart ? "#30c85a" : "#525257"; opacity: libraries===1 ? 0.5 : 1
-                    Rectangle { x: autoStart ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
-                    MouseArea { anchors.fill: parent; anchors.margins: -18; enabled: libraries!==1; onClicked: root.probe(autoStart ? 8 : 7) }
+                    anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
+                    color: mapOnly ? positive : "#525257"
+                    Rectangle { x: mapOnly ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
+                }
+                MouseArea { anchors.fill: parent; onClicked: root.probe(mapOnly ? Action.DisableMapOnly : Action.EnableMapOnly) }
+            }
+            Repeater {
+                model: 2
+                Rectangle {
+                    property bool startup: index===1
+                    property bool checked: startup ? !!autoStart : !!resizeEnabled
+                    objectName: startup ? "switch" : "resizeSwitch"
+                    width: parent.width; height: 80; radius: 22; color: surface
+                    enabled: libraries!==1 && (startup || (running!==1 && blue!==1)); opacity: enabled ? 1 : 0.5
+                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: startup ? "Start with the car (experimental)" : "Live CarPlay tile (experimental)" }
+                    Rectangle {
+                        anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
+                        color: checked ? positive : "#525257"
+                        Rectangle { x: checked ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.probe(startup ? (checked ? Action.DisableAutoStart : Action.EnableAutoStart) :
+                                                       (checked ? Action.DisableLiveTile : Action.EnableLiveTile))
+                    }
                 }
             }
             Text {
                 objectName: "explain"
-                x: 22; y: 120; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 24; color: autoFailed ? warning : secondary
+                x: 22; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 20; color: autoFailed ? warning : secondary
                 text: autoFailed===2 ? "It went off by itself: the app did not open the last two times it was started with the car. You can turn it on again." :
                           autoFailed ? "The setting could not be changed. Close the app, open it and try again." :
-                          autoStart ? "On (experimental). SensusCarPlay gets ready about a minute after the car is started. After the next start, open the app once: only then does it stay on. If the app does not open, restart the car once more, or plug in a USB stick with a file named SensusCarPlay-off." :
-                                      "Off. Experimental: turn it on to have CarPlay open by itself when you plug in the iPhone."
-            }
-            Rectangle {
-                objectName: "onlySwitch"
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 220
-                width: parent.width; height: 88; radius: 22; color: surface
-                opacity: onlyTap.enabled ? 1 : 0.5
-                Text { x: 26; y: 13; font.pixelSize: 26; color: "white"; text: "Driver display only" }
-                Text { objectName: "onlyWords"; x: 26; y: 50; font.pixelSize: 19; color: secondary; text: "CarPlay stays off this screen until you ask for it" }
-                Rectangle {
-                    anchors.right: parent.right; anchors.rightMargin: 24; y: 16; width: 98; height: 56; radius: 28
-                    color: mapOnly ? positive : "#525257"
-                    Rectangle { x: mapOnly ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
-                }
-                MouseArea { id: onlyTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(mapOnly ? 14 : 13) }
-            }
-            Rectangle {
-                objectName: "resizeSwitch"
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 128
-                width: parent.width; height: 80; radius: 22; color: surface
-                opacity: resizeTap.enabled ? 1 : 0.5
-                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 26; color: "white"; text: "Live CarPlay tile (experimental)" }
-                Rectangle {
-                    anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
-                    color: resizeEnabled ? positive : "#525257"
-                    Rectangle { x: resizeEnabled ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
-                }
-                MouseArea {
-                    id: resizeTap; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1
-                    onClicked: root.probe(resizeEnabled ? 12 : 11)
-                }
-            }
-            Text {
-                x: 22; anchors.bottom: parent.bottom; anchors.bottomMargin: 40; width: parent.width-44
-                wrapMode: Text.WordWrap; font.pixelSize: 20; color: secondary
-                text: "SensusCarPlay "+root.version+"\nBased on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI). GPL-3.0, no warranty."
+                          autoStart ? "SensusCarPlay gets ready about a minute after the car is started. After the next start, open the app once: only then does it stay on. If the app does not open, restart the car once more, or plug in a USB stick with a file named SensusCarPlay-off." :
+                                      "Turn this on to open CarPlay automatically when you plug in your iPhone."
             }
         }
-        // ---- the map on the driver display. Every choice is told as 256, 16 for each setting, and its number
+        Text {
+            visible: big && page===1
+            objectName: "credits"
+            x: 54; anchors.bottom: parent.bottom; anchors.bottomMargin: 40; width: parent.width-108
+            wrapMode: Text.WordWrap; font.pixelSize: 20; color: secondary
+            text: "SensusCarPlay "+root.version+"\nBased on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI). GPL-3.0, no warranty."
+        }
+        // ---- the map on the driver display. Each setting has room for 16 choices
         Item {
             visible: big && page===3
             x: 32; y: 194; width: parent.width-64; height: parent.height-194
             Column {
-                width: parent.width; spacing: 12
+                width: parent.width; spacing: 8
                 Repeater {
                     model: 3
                     Rectangle {
                         id: choice
-                        property int setting: [0,1,3][index]
+                        property int action: [Action.MapView,Action.MapSide,Action.MapSize][index]
                         property int chosen: [mapView,mapSide,mapSize][index]
                         property var words: [["Map + directions","Map only","Directions"],["Auto","Left","Right","Top"],["640 × 480","720 × 540","800 × 600"]][index]
                         property bool can: libraries!==1 && (index!==1 || mapView===0)
-                        width: parent.width; height: 116; radius: 22; color: surface; opacity: can ? 1 : 0.5
-                        Text { x: 22; y: 10; font.pixelSize: 24; color: "white"; text: ["Show","Position of directions","Resolution"][index] }
-                        Text { visible: index===2; anchors.right: parent.right; anchors.rightMargin: 22; y: 13; width: parent.width-210; horizontalAlignment: Text.AlignRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 20; color: secondary; text: "higher: smaller directions, more map" }
+                        width: parent.width; height: 104; radius: 22; color: surface; opacity: can ? 1 : 0.5
+                        Text { x: 22; y: 7; font.pixelSize: 24; color: "white"; text: ["Show","Position of directions","Resolution"][index] }
+                        Text { visible: index===2; anchors.right: parent.right; anchors.rightMargin: 22; y: 10; width: parent.width-210; horizontalAlignment: Text.AlignRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 20; color: secondary; text: "higher: smaller directions, more map" }
                         Repeater {
                             model: choice.words.length
                             Rectangle {
-                                objectName: "map"+choice.setting+index
-                                width: (choice.width-20-(choice.words.length-1)*8)/choice.words.length; height: 56; radius: 16
-                                x: 10+index*(width+8); y: 50
+                                objectName: "map"+((choice.action-Action.DriverDisplay)>>4)+index
+                                width: (choice.width-20-(choice.words.length-1)*8)/choice.words.length; height: 54; radius: 16
+                                x: 10+index*(width+8); y: 42
                                 color: choice.chosen===index ? "#076bdf" : pick.pressed ? "#39393d" : "#2c2c30"
                                 Text { anchors.centerIn: parent; width: parent.width-16; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: choice.chosen===index; color: "white"; text: choice.words[index] }
-                                MouseArea { id: pick; anchors.fill: parent; enabled: choice.can; onClicked: root.probe(256+choice.setting*16+index) }
+                                MouseArea { id: pick; anchors.fill: parent; enabled: choice.can; onClicked: root.probe(choice.action+index) }
                             }
                         }
                     }
                 }
                 Rectangle {
                     objectName: "mapZoom"
-                    width: parent.width; height: 80; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
+                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
                     Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Map zoom" }
                     Text {
                         objectName: "zoomWords"
@@ -396,28 +418,43 @@ Item {
                         model: 2
                         Rectangle {
                             objectName: "zoom"+index
-                            width: 84; height: 60; radius: 18; y: 10; x: index ? parent.width-width-10 : parent.width-408
+                            width: 84; height: 54; radius: 18; y: 8; x: index ? parent.width-width-10 : parent.width-408
                             color: zoomTap.pressed ? "#39393d" : "#2c2c30"
                             Text { anchors.centerIn: parent; font.pixelSize: 36; color: zoomTap.enabled ? "white" : "#85858f"; text: index ? "+" : "−" }
-                            MouseArea { id: zoomTap; anchors.fill: parent; enabled: libraries!==1 && (index ? mapZoom<10 : mapZoom>0); onClicked: root.probe(256+4*16+mapZoom+(index ? 1 : -1)) }
+                            MouseArea { id: zoomTap; anchors.fill: parent; enabled: libraries!==1 && (index ? mapZoom<10 : mapZoom>0); onClicked: root.probe(Action.MapZoom+mapZoom+(index ? 1 : -1)) }
                         }
                     }
                 }
                 Rectangle {
                     objectName: "mapEta"
-                    width: parent.width; height: 80; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
+                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
                     Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Arrival time" }
                     Rectangle {
-                        anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
+                        anchors.right: parent.right; anchors.rightMargin: 24; y: 7; width: 98; height: 56; radius: 28
                         color: mapEta ? positive : "#525257"
                         Rectangle { x: mapEta ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
                     }
-                    MouseArea { anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(256+2*16+(mapEta ? 0 : 1)) }
+                    MouseArea { anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.MapEta+(mapEta ? 0 : 1)) }
+                }
+                Rectangle {
+                    objectName: "mapSong"
+                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
+                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Song under the map" }
+                    Repeater {
+                        model: [3,0,1]
+                        Rectangle {
+                            objectName: "map5"+modelData
+                            width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(3-index)*width-(2-index)*8
+                            color: mapSong===modelData ? "#076bdf" : songTap.pressed ? "#39393d" : "#2c2c30"
+                            Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: mapSong===modelData; color: "white"; text: ["Off","On change","Always"][index] }
+                            MouseArea { id: songTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.Song+modelData) }
+                        }
+                    }
                 }
                 Text {
                     objectName: "mapWords"
-                    x: 22; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 20; color: secondary
-                    text: "Used the next time the iPhone connects. The iPhone draws this map, and not every navigation app follows each setting: Waze ignores the zoom."
+                    x: 22; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 19; color: secondary
+                    text: "The song changes at once, the rest the next time the iPhone connects. Waze ignores the zoom."
                 }
             }
         }
@@ -462,14 +499,14 @@ Item {
                     anchors.centerIn: parent; font.pixelSize: 21; color: copying.enabled ? accent : "#85858f"
                     text: libraries===1 ? "Copying…" : "Copy programs to USB"
                 }
-                MouseArea { id: copying; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1; onClicked: root.probe(6) }
+                MouseArea { id: copying; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1; onClicked: root.probe(Action.CopyPrograms) }
             }
             Rectangle {
                 objectName: "button5"
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 92; x: 44+width; width: (parent.width-76)/2; height: 66; radius: 18
                 color: musicTap.pressed ? "#39393d" : surface
                 Text { anchors.centerIn: parent; font.pixelSize: 21; color: !musicTap.enabled ? "#85858f" : oldMusic ? warning : accent; text: oldMusic ? "Music output: old way" : "Music output: media" }
-                MouseArea { id: musicTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(oldMusic ? 9 : 10) }
+                MouseArea { id: musicTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(oldMusic ? Action.MediaOutput : Action.LegacyOutput) }
             }
             Row {
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 16; x: 32; spacing: 12
@@ -489,9 +526,9 @@ Item {
                             enabled: libraries!==1 && exported!==4 && (index===3 ? running!==1 || blue===1 : blue!==1 && (index===2 ? running!==1 : index ? over || blue>1 : canConnect))
                             onClicked: {
                                 if(index!==1) libraries=0;
-                                if(index===3) root.probe(5);
-                                else if(index!==2) root.probe(index ? 2 : running===1 ? 3 : 1);
-                                else if(sure) { sure=0; root.probe(4) }
+                                if(index===3) root.probe(Action.WirelessTest);
+                                else if(index!==2) root.probe(index ? Action.SaveReport : running===1 ? Action.Stop : Action.Connect);
+                                else if(sure) { sure=0; root.probe(Action.ClearData) }
                                 else sure=1;
                             }
                         }
@@ -504,28 +541,34 @@ Item {
             objectName: "carplay"
             x: Math.floor((parent.width-width)/2); y: tileVideo ? videoY : 0
             width: tileVideo ? videoWidth : parent.width; height: tileVideo ? videoHeight : parent.height
-            visible: !!playing && (big || !!tileVideo); z: 1; color: "black"
-            Text { anchors.centerIn: parent; font.pixelSize: 26; color: secondary; text: "Waiting for CarPlay…" }
+            visible: !!playing && !settings && (big || !!tileVideo); z: 1; color: "black"
+            Text { visible: !resizeEnabled || !mainPictures; anchors.centerIn: parent; font.pixelSize: 26; color: secondary; text: "Waiting for CarPlay…" }
             // As Qt 5.1 has it. It says nothing of a finger that leaves while there are more than maximumTouchPoints,
-            // so all of them are let in and the third is left out here.
+            // so let them all in and choose here which two go to the phone.
             MultiPointTouchArea {
                 id: finger; objectName: "fingers"
                 anchors.fill: parent; enabled: !!full || !!tileVideo
                 minimumTouchPoints: 1; maximumTouchPoints: 10
-                property var slots: ({})                 // which of the two a touch is
+                property var slots: ({})                 // phone slot and last position of each finger
+                // The icon request can arrive while a finger is still on the picture.
+                function lift() {
+                    for(var held in slots) root.probe(slots[held].up);
+                    slots=({});
+                }
                 // One number for one finger: x, y, 1 down and 3 moves, and which of the two it is.
                 function tell(points,bits) {
                     for(var i=0;i<points.length;i++) {
                         var p=points[i], id=p.pointId;
                         if(slots[id]===undefined) {
                             var used=0;
-                            for(var k in slots) used|=1<<slots[k];
+                            for(var k in slots) used|=1<<slots[k].index;
                             if(!bits || used===3) continue;
-                            slots[id]=used&1;
+                            slots[id]={index:used&1};
                         }
                         var rows=tileVideo ? 484 : 856;
                         var x=Math.max(0,Math.min(touchWide-1,Math.floor(p.x*touchWide/width))), y=Math.max(0,Math.min(rows-1,Math.floor(p.y*rows/height)));
-                        root.probe(0x1000000+x+y*1024+bits*0x100000+slots[id]*0x800000);
+                        slots[id].up=Action.Touch+x+y*1024+slots[id].index*0x800000;
+                        root.probe(slots[id].up+bits*0x100000);
                         if(!bits) delete slots[id];
                     }
                 }
